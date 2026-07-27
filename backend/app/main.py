@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.database import SessionLocal
-from app.routers import auth, check_ins, coach, habits, stats
+from app.routers import auth, check_ins, coach, habits, reports, stats
 from app.services import strategy_service
 
 # Log dizini CWD'ye değil backend köküne sabitlenir; dosyaya yazılamayan
@@ -73,6 +73,7 @@ def create_app() -> FastAPI:
     app.include_router(check_ins.router, prefix="/api")
     app.include_router(coach.router, prefix="/api")
     app.include_router(stats.router, prefix="/api")
+    app.include_router(reports.router, prefix="/api")
 
     @app.get("/health")
     def health() -> dict[str, str]:

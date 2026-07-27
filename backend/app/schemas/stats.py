@@ -6,6 +6,7 @@ class UserStats(BaseModel):
     done_count: int
     missed_count: int
     completion_rate: float
+    weekly_completion_rate: float
     habit_count: int
     active_habit_count: int
 
@@ -19,4 +20,9 @@ class DailyStat(BaseModel):
 
 class RecurringExcuse(BaseModel):
     category: str
+    count: int
+
+
+class MissedDayStat(BaseModel):
+    day: str
     count: int

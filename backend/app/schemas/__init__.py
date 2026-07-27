@@ -2,7 +2,8 @@ from app.schemas.user import LoginRequest, Token, UserCreate, UserRead
 from app.schemas.habit import HabitCreate, HabitRead, HabitUpdate
 from app.schemas.check_in import CheckInCreate, CheckInRead
 from app.schemas.coach import CoachRequest, CoachResponse, StrategyOut
-from app.schemas.stats import DailyStat, RecurringExcuse, UserStats
+from app.schemas.stats import DailyStat, RecurringExcuse, UserStats, MissedDayStat
+from app.schemas.report import WeeklyReportRead, WeeklyReportGenerateRequest
 
 __all__ = [
     "UserCreate",
@@ -20,4 +21,7 @@ __all__ = [
     "UserStats",
     "DailyStat",
     "RecurringExcuse",
+    "MissedDayStat",
+    "WeeklyReportRead",
+    "WeeklyReportGenerateRequest",
 ]

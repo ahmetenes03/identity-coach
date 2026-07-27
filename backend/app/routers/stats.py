@@ -22,13 +22,14 @@ def overview(
 
 @router.get("/weekly", response_model=list[schemas.DailyStat])
 def weekly(
+    days: int = 7,
     today: date | None = None,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> list[dict]:
     # Frontend kendi yerel tarihini gönderir; timezone kaymasında "bugün"
     # penceresinin dışında kalmasın.
-    return stats_service.get_weekly_stats(db, current_user.id, today=today)
+    return stats_service.get_weekly_stats(db, current_user.id, days=days, today=today)
 
 
 @router.get("/excuses", response_model=list[schemas.RecurringExcuse])
@@ -37,3 +38,11 @@ def recurring_excuses(
     current_user: models.User = Depends(get_current_user),
 ) -> list[dict]:
     return stats_service.get_recurring_excuses(db, current_user.id)
+
+
+@router.get("/missed-days", response_model=list[schemas.MissedDayStat])
+def missed_days(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> list[dict]:
+    return stats_service.get_most_missed_days(db, current_user.id)
