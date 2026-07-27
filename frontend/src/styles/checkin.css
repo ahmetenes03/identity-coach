@@ -327,3 +327,33 @@
     grid-template-columns: repeat(5, 1fr);
   }
 }
+
+/* ---------- Check-in tekrar kontrolü ---------- */
+
+.checkin-loading {
+  margin: 0;
+  padding: 20px;
+  color: #6b7280;
+  text-align: center;
+}
+
+.already-checked-card {
+  max-width: 620px;
+  text-align: center;
+}
+
+.checkin-icon-success {
+  color: #16a34a;
+  background: #dcfce7;
+}
+
+.already-checked-card .primary-button {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 200px;
+}
+
+.primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}

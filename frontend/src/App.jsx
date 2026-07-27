@@ -8,6 +8,7 @@ import HabitCreate from "./pages/HabitCreate";
 import HabitEdit from "./pages/HabitEdit";
 import CheckIn from "./pages/CheckIn";
 import Recommendation from "./pages/Recommendation";
+import Report from "./pages/Report";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
@@ -63,7 +64,15 @@ function App() {
             </ProtectedRoute>
           }
         />
-      </Routes>
+      <Route
+        path="/report"
+        element={
+         <ProtectedRoute>
+           <Report />
+         </ProtectedRoute>
+          }
+        />
+          </Routes>
     </BrowserRouter>
   );
 }

@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { FaArrowLeft } from "react-icons/fa";
+
 import Button from "../components/Button";
 import Input from "../components/Input";
 import AuthLayout from "../layouts/AuthLayout";
+
 import { registerUser } from "../services/authService";
 import { getApiErrorMessage } from "../services/api";
+
 import "../styles/auth.css";
 
 function Register() {
@@ -39,83 +43,113 @@ function Register() {
     }
 
     setErrors(newErrors);
+
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
 
-    setErrors({
-      ...errors,
-      [e.target.name]: "",
-    });
+    setFormData((currentFormData) => ({
+      ...currentFormData,
+      [name]: value,
+    }));
+
+    setErrors((currentErrors) => ({
+      ...currentErrors,
+      [name]: "",
+    }));
 
     setApiError("");
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      return;
+    }
 
     try {
       await registerUser(formData);
       navigate("/dashboard");
     } catch (error) {
       setApiError(
-        getApiErrorMessage(error, "Kayıt işlemi sırasında bir hata oluştu.")
+        getApiErrorMessage(
+          error,
+          "Kayıt işlemi sırasında bir hata oluştu."
+        )
       );
     }
   };
 
   return (
-    <AuthLayout title="Identity Coach" subtitle="Hesap Oluştur">
-      {apiError && <div className="error">{apiError}</div>}
+    <div className="auth-page">
+      <Link
+        to="/"
+        className="page-back-button"
+      >
+        <FaArrowLeft />
+        Anasayfaya Dön
+      </Link>
 
-      <form onSubmit={handleSubmit}>
-        <Input
-          label="Ad Soyad"
-          type="text"
-          name="name"
-          placeholder="Adınızı girin"
-          value={formData.name}
-          onChange={handleChange}
-          error={errors.name}
-          required
-        />
+      <AuthLayout
+        title="Identity Coach"
+        subtitle="Hesap Oluştur"
+      >
+        {apiError && (
+          <div className="error">
+            {apiError}
+          </div>
+        )}
 
-        <Input
-          label="E-posta"
-          type="email"
-          name="email"
-          placeholder="ornek@mail.com"
-          value={formData.email}
-          onChange={handleChange}
-          error={errors.email}
-          required
-        />
+        <form onSubmit={handleSubmit}>
+          <Input
+            label="Ad Soyad"
+            type="text"
+            name="name"
+            placeholder="Adınızı girin"
+            value={formData.name}
+            onChange={handleChange}
+            error={errors.name}
+            required
+          />
 
-        <Input
-          label="Şifre"
-          type="password"
-          name="password"
-          placeholder="Şifrenizi girin"
-          value={formData.password}
-          onChange={handleChange}
-          error={errors.password}
-          required
-        />
+          <Input
+            label="E-posta"
+            type="email"
+            name="email"
+            placeholder="ornek@mail.com"
+            value={formData.email}
+            onChange={handleChange}
+            error={errors.email}
+            required
+          />
 
-        <Button type="submit">Kayıt Ol</Button>
-      </form>
+          <Input
+            label="Şifre"
+            type="password"
+            name="password"
+            placeholder="Şifrenizi girin"
+            value={formData.password}
+            onChange={handleChange}
+            error={errors.password}
+            required
+          />
 
-      <p>
-        Zaten hesabın var mı? <Link to="/login">Giriş Yap</Link>
-      </p>
-    </AuthLayout>
+          <Button type="submit">
+            Kayıt Ol
+          </Button>
+        </form>
+
+        <p className="auth-switch-text">
+          Zaten hesabın var mı?{" "}
+          <Link to="/login">
+            Giriş Yap
+          </Link>
+        </p>
+      </AuthLayout>
+    </div>
   );
 }
 

@@ -6,7 +6,12 @@ import Button from "../components/Button";
 import MoodRating from "../components/MoodRating";
 import FailureReasonForm from "../components/FailureReasonForm";
 
-import { createCheckIn, getHabitById } from "../services/habitService";
+import {
+  createCheckIn,
+  getCheckIns,
+  getHabitById,
+} from "../services/habitService";
+
 import { getApiErrorMessage } from "../services/api";
 import { todayLocal } from "../utils/date";
 
@@ -33,27 +38,64 @@ function CheckIn() {
   const [note, setNote] = useState("");
   const [apiError, setApiError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [alreadyCheckedIn, setAlreadyCheckedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadHabit = async () => {
+    let ignore = false;
+
+    const loadCheckInPage = async () => {
+      setLoading(true);
+
       try {
-        const selectedHabit = await getHabitById(id);
+        const [selectedHabit, checkIns] = await Promise.all([
+          getHabitById(id),
+          getCheckIns(),
+        ]);
+
+        if (ignore) return;
+
         if (!selectedHabit) {
           navigate("/dashboard");
           return;
         }
+
+        const todayCheckIn = (checkIns ?? []).find(
+          (checkIn) =>
+            checkIn.habit_id === id &&
+            checkIn.check_date === todayLocal()
+        );
+
         setHabit(selectedHabit);
-      } catch {
-        navigate("/dashboard");
+        setAlreadyCheckedIn(Boolean(todayCheckIn));
+        setApiError("");
+      } catch (error) {
+        if (!ignore) {
+          setApiError(
+            getApiErrorMessage(
+              error,
+              "Check-in bilgileri yüklenirken hata oluştu."
+            )
+          );
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
       }
     };
 
-    loadHabit();
+    loadCheckInPage();
+
+    return () => {
+      ignore = true;
+    };
   }, [id, navigate]);
 
   const handleStatusChange = (selectedStatus) => {
     setStatus(selectedStatus);
     setApiError("");
+
     if (selectedStatus === "done") {
       setFailureReason("");
       setReasonDetail("");
@@ -65,19 +107,37 @@ function CheckIn() {
       setApiError("Lütfen Yaptım veya Yapmadım seçeneğini seç.");
       return false;
     }
+
+    if (
+      !Number.isInteger(Number(moodScore)) ||
+      Number(moodScore) < 1 ||
+      Number(moodScore) > 10
+    ) {
+      setApiError("Lütfen 1 ile 10 arasında bir ruh hâli puanı seç.");
+      return false;
+    }
+
     if (status === "missed" && !failureReason) {
       setApiError("Lütfen alışkanlığı neden yapamadığını seç.");
       return false;
     }
+
     return true;
   };
 
   const buildCheckInNote = () => {
-    if (status === "done") return note;
+    if (status === "done") {
+      return note.trim();
+    }
+
     return [
       `Neden: ${REASON_LABELS[failureReason]}`,
-      reasonDetail ? `Açıklama: ${reasonDetail}` : "",
-      note ? `Ek not: ${note}` : "",
+      reasonDetail.trim()
+        ? `Açıklama: ${reasonDetail.trim()}`
+        : "",
+      note.trim()
+        ? `Ek not: ${note.trim()}`
+        : "",
     ]
       .filter(Boolean)
       .join(" | ");
@@ -98,36 +158,103 @@ function CheckIn() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
     if (!validateForm()) return;
 
     setSubmitting(true);
     setApiError("");
+
     try {
       const createdCheckIn = await createCheckIn({
+        // UUID olduğu için string olarak gönderilmeli.
         habit_id: id,
         check_date: todayLocal(),
         status,
-        // Backend kuralı: mood_score yalnızca "done" için gönderilir.
-        mood_score: status === "done" ? Number(moodScore) : null,
+
+        // Backend güncellendiğinde hem done hem missed için kaydedilecek.
+        mood_score: Number(moodScore),
+
         note: buildCheckInNote(),
       });
+
       goToRecommendation(createdCheckIn?.id);
     } catch (error) {
-      // Bugün için kayıt zaten varsa öneriye yine de geçilebilir (koç
-      // check_in_id olmadan da çalışır).
       if (error.response?.status === 409) {
-        goToRecommendation(null);
+        setAlreadyCheckedIn(true);
+        setApiError(
+          "Bu alışkanlık için bugün zaten check-in yaptın."
+        );
+        setSubmitting(false);
         return;
       }
-      setApiError(getApiErrorMessage(error, "Check-in kaydedilirken bir hata oluştu."));
+
+      setApiError(
+        getApiErrorMessage(
+          error,
+          "Check-in kaydedilirken bir hata oluştu."
+        )
+      );
+
       setSubmitting(false);
     }
   };
 
+  if (loading) {
+    return (
+      <main className="checkin-page">
+        <section className="checkin-card">
+          <p className="checkin-loading">
+            Alışkanlık bilgileri yükleniyor...
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   if (!habit) {
     return (
       <main className="checkin-page">
-        <p>Alışkanlık bilgileri yükleniyor...</p>
+        <section className="checkin-card">
+          {apiError && (
+            <div className="checkin-error">
+              {apiError}
+            </div>
+          )}
+
+          <Button onClick={() => navigate("/dashboard")}>
+            Dashboard'a Dön
+          </Button>
+        </section>
+      </main>
+    );
+  }
+
+  if (alreadyCheckedIn) {
+    return (
+      <main className="checkin-page">
+        <section className="checkin-card already-checked-card">
+          <div className="checkin-icon checkin-icon-success">
+            <FaCheckCircle />
+          </div>
+
+          <h1>Bugünkü Check-in Tamamlandı</h1>
+
+          <p className="checkin-subtitle">
+            <strong>{habit.title}</strong> alışkanlığı için bugün
+            zaten check-in yaptın. Aynı alışkanlık için aynı gün
+            yalnızca bir check-in kaydedilebilir.
+          </p>
+
+          {apiError && (
+            <div className="checkin-error">
+              {apiError}
+            </div>
+          )}
+
+          <Button onClick={() => navigate("/dashboard")}>
+            Dashboard'a Dön
+          </Button>
+        </section>
       </main>
     );
   }
@@ -142,17 +269,24 @@ function CheckIn() {
         <h1>Günlük Check-in</h1>
 
         <p className="checkin-subtitle">
-          Bugün <strong>{habit.title}</strong> alışkanlığını gerçekleştirdin mi?
+          Bugün <strong>{habit.title}</strong> alışkanlığını
+          gerçekleştirdin mi?
         </p>
 
-        {apiError && <div className="checkin-error">{apiError}</div>}
+        {apiError && (
+          <div className="checkin-error">
+            {apiError}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="checkin-options">
             <button
               type="button"
               className={
-                status === "done" ? "status-button done active" : "status-button done"
+                status === "done"
+                  ? "status-button done active"
+                  : "status-button done"
               }
               onClick={() => handleStatusChange("done")}
             >
@@ -176,9 +310,12 @@ function CheckIn() {
             </button>
           </div>
 
-          {/* Ruh hâli yalnızca "done" için kaydedilir; missed'de toplanmaz. */}
-          {status === "done" && (
-            <MoodRating value={moodScore} onChange={setMoodScore} />
+          {/* Ruh hâli hem Yaptım hem Yapmadım durumunda alınır. */}
+          {status && (
+            <MoodRating
+              value={moodScore}
+              onChange={setMoodScore}
+            />
           )}
 
           {status === "missed" && (
@@ -213,7 +350,10 @@ function CheckIn() {
           )}
 
           {status && (
-            <Button type="submit" disabled={submitting}>
+            <Button
+              type="submit"
+              disabled={submitting}
+            >
               {submitting
                 ? "Kaydediliyor..."
                 : status === "missed"

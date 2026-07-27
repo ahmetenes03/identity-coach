@@ -1,7 +1,18 @@
 import { Link } from "react-router-dom";
-import { FaClock, FaEdit, FaTrash, FaUserCheck, FaCheck } from "react-icons/fa";
+import {
+  FaClock,
+  FaEdit,
+  FaTrash,
+  FaUserCheck,
+  FaCheck,
+} from "react-icons/fa";
 
-function HabitCard({ habit, latestCheckIn, onDelete }) {
+function HabitCard({
+  habit,
+  latestCheckIn,
+  todayCheckIn,
+  onDelete,
+}) {
   const handleDelete = () => {
     const confirmDelete = window.confirm(
       "Bu alışkanlığı silmek istediğine emin misin?"
@@ -24,7 +35,10 @@ function HabitCard({ habit, latestCheckIn, onDelete }) {
           </span>
 
           <span>
-            <FaClock /> {habit.frequency === "daily" ? "Günlük" : "Haftalık"}
+            <FaClock />{" "}
+            {habit.frequency === "daily"
+              ? "Günlük"
+              : "Haftalık"}
           </span>
 
           <span>{getTimeLabel(habit.preferred_time)}</span>
@@ -38,26 +52,66 @@ function HabitCard({ habit, latestCheckIn, onDelete }) {
                 : "checkin-result missed"
             }
           >
-            <strong>Son Check-in ({latestCheckIn.check_date}):</strong>{" "}
-            {latestCheckIn.status === "done" ? "✅ Yaptım" : "➖ Yapmadım"}
-            {latestCheckIn.mood_score && (
-              <p>Ruh hali puanı: {latestCheckIn.mood_score}/10</p>
+            <strong>
+              Son Check-in ({latestCheckIn.check_date}):
+            </strong>{" "}
+            {latestCheckIn.status === "done"
+              ? "✅ Yaptım"
+              : "➖ Yapmadım"}
+
+            {latestCheckIn.mood_score !== null &&
+              latestCheckIn.mood_score !== undefined && (
+                <p>
+                  Ruh hali puanı:{" "}
+                  {latestCheckIn.mood_score}/10
+                </p>
+              )}
+
+            {latestCheckIn.note && (
+              <p>Not: {latestCheckIn.note}</p>
             )}
-            {latestCheckIn.note && <p>Not: {latestCheckIn.note}</p>}
           </div>
         )}
       </div>
 
       <div className="habit-actions">
-        <Link to={`/check-in/${habit.id}`} className="check-button">
-          <FaCheck />
-        </Link>
+        {todayCheckIn ? (
+          <button
+            type="button"
+            className="check-button check-button-disabled"
+            disabled
+            title="Bugünkü check-in tamamlandı"
+            aria-label="Bugünkü check-in tamamlandı"
+          >
+            <FaCheck />
+          </button>
+        ) : (
+          <Link
+            to={`/check-in/${habit.id}`}
+            className="check-button"
+            title="Check-in yap"
+            aria-label="Check-in yap"
+          >
+            <FaCheck />
+          </Link>
+        )}
 
-        <Link to={`/habit/edit/${habit.id}`} className="edit-button">
+        <Link
+          to={`/habit/edit/${habit.id}`}
+          className="edit-button"
+          title="Alışkanlığı düzenle"
+          aria-label="Alışkanlığı düzenle"
+        >
           <FaEdit />
         </Link>
 
-        <button className="delete-button" onClick={handleDelete}>
+        <button
+          type="button"
+          className="delete-button"
+          onClick={handleDelete}
+          title="Alışkanlığı sil"
+          aria-label="Alışkanlığı sil"
+        >
           <FaTrash />
         </button>
       </div>
