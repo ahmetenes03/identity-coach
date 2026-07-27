@@ -114,20 +114,18 @@ def test_check_in_mood_score_validation():
         )
         assert response.status_code == 422
 
-        # Test Case 3: mood_score provided when status is "missed" - rejected.
-        # Kural router yerine CheckInCreate şema validator'ına taşındı, bu yüzden
-        # artık 422 (Unprocessable Entity) döner.
+        # Test Case 3: mood_score provided when status is "missed" - allowed now.
         response = client.post(
             "/api/check-ins",
             headers=headers,
             json={
                 "habit_id": habit_id,
-                "check_date": "2026-07-04",
+                "check_date": "2026-07-05",
                 "status": "missed",
                 "mood_score": 5,
             },
         )
-        assert response.status_code == 422
+        assert response.status_code == 201
 
         # Test Case 4: Valid check-in with mood_score 10
         response = client.post(

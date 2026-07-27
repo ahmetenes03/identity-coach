@@ -107,8 +107,7 @@ function CheckIn() {
         habit_id: id,
         check_date: todayLocal(),
         status,
-        // Backend kuralı: mood_score yalnızca "done" için gönderilir.
-        mood_score: status === "done" ? Number(moodScore) : null,
+        mood_score: Number(moodScore),
         note: buildCheckInNote(),
       });
       goToRecommendation(createdCheckIn?.id);
@@ -176,8 +175,8 @@ function CheckIn() {
             </button>
           </div>
 
-          {/* Ruh hâli yalnızca "done" için kaydedilir; missed'de toplanmaz. */}
-          {status === "done" && (
+          {/* Ruh hâli hem "done" hem de "missed" için kaydedilir. */}
+          {status && (
             <MoodRating value={moodScore} onChange={setMoodScore} />
           )}
 

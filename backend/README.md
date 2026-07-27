@@ -47,7 +47,7 @@ Kullanıcının alışkanlıklarını günlük olarak tamamlayıp tamamlamadığ
     *   **Parametreler (JSON):** `habit_id`, `check_date`, `status` ("done" veya "missed"), `mood_score` (opsiyonel), `note` (opsiyonel).
     *   **İş Kuralı:** 
         *   Bir alışkanlık için aynı güne yalnızca 1 check-in girilebilir.
-        *   `mood_score` (ruh hali puanı) yalnızca **1 ile 10** arasında olabilir ve sadece alışkanlık tamamlandığında (`status` = "done") kaydedilebilir.
+        *   `mood_score` (ruh hali puanı) yalnızca **1 ile 10** arasında olabilir ve hem alışkanlık tamamlandığında (`status` = "done") hem de kaçırıldığında (`status` = "missed") kaydedilebilir.
 
 *   ### `GET /api/check-ins`
     *   **Ne Yapar?** Kullanıcının check-in kayıt geçmişini listeler. `habit_id` parametresi ile belirli bir alışkanlığa göre filtrelenebilir.

@@ -34,7 +34,7 @@ def create_check_in(
     if existing_check_in:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Habit already checked in for this date")
 
-    # "mood_score yalnızca done için" kuralı CheckInCreate şemasında doğrulanır.
+    # mood_score done ve missed durumlarının her ikisi için de geçerli olabilir.
     check_in = models.CheckIn(user_id=current_user.id, **payload.model_dump())
     db.add(check_in)
     db.commit()

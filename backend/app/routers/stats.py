@@ -13,10 +13,11 @@ router = APIRouter(prefix="/stats", tags=["stats"])
 
 @router.get("/overview", response_model=schemas.UserStats)
 def overview(
+    today: date | None = None,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> dict:
-    return stats_service.get_user_stats(db, current_user.id)
+    return stats_service.get_user_stats(db, current_user.id, today=today)
 
 
 @router.get("/weekly", response_model=list[schemas.DailyStat])

@@ -106,7 +106,7 @@ def test_coach_streak_survives_todays_miss(client, auth_headers):
     assert resp.json()["streak"] == 2
 
 
-def test_check_in_rejects_mood_for_missed(client, auth_headers):
+def test_check_in_allows_mood_for_missed(client, auth_headers):
     headers = auth_headers()
     habit_id = _create_habit(client, headers)
 
@@ -120,8 +120,8 @@ def test_check_in_rejects_mood_for_missed(client, auth_headers):
             "mood_score": 5,
         },
     )
-    # Kural artık şemada: doğrulama hatası 422 döner.
-    assert resp.status_code == 422
+    assert resp.status_code == 201
+    assert resp.json()["mood_score"] == 5
 
 
 def test_coach_reflect_enforces_ownership(client, auth_headers):
@@ -245,7 +245,7 @@ def test_stats_overview_and_excuses(client, auth_headers):
         json={"habit_id": habit_id, "check_date": "2026-07-11", "status": "missed"},
     )
 
-    overview = client.get("/api/stats/overview", headers=headers).json()
+    overview = client.get("/api/stats/overview", headers=headers, params={"today": "2026-07-12"}).json()
     assert overview["total_check_ins"] == 2
     assert overview["done_count"] == 1
     assert overview["completion_rate"] == 0.5
@@ -324,7 +324,7 @@ def test_agent_tools_streak_and_patterns():
         db.flush()
         
         # Get failure patterns
-        patterns = get_user_failure_patterns(db, user.id, habit.id)
+        patterns = get_user_failure_patterns(db, user.id, habit.id, today=date(2026, 7, 14))
         assert patterns["top_category"] == "time"
         assert patterns["category_counts"]["time"] == 2
         assert patterns["category_counts"]["forgetting"] == 1

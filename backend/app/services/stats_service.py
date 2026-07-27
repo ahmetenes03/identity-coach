@@ -11,34 +11,120 @@ from typing import Any
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app import models
 from app.models import CheckIn, FailureReflection, Habit
 
 
-def get_user_stats(db: Session, user_id: str) -> dict[str, Any]:
-    # Two integers via SQL — check-in history grows unboundedly, so full-row
-    # hydration on the dashboard's hottest endpoint would be wasted work.
-    total, done = db.execute(
-        select(
-            func.count(CheckIn.id),
-            func.coalesce(func.sum(case((CheckIn.status == "done", 1), else_=0)), 0),
-        ).where(CheckIn.user_id == user_id)
-    ).one()
-    missed = total - done
+def calculate_expected_and_done(
+    db: Session,
+    user_id: str,
+    habit_id: str | None = None,
+    today: date | None = None,
+) -> tuple[int, int]:
+    """
+    Calculate (total_expected, total_done) for the given user's habit(s).
+
+    Includes today/current week if a check-in exists (or if it's done for weekly),
+    otherwise calculates up to yesterday/past week.
+    """
+    today = today or date.today()
+    yesterday = today - timedelta(days=1)
+
+    # Get habits
+    query = select(models.Habit).where(models.Habit.user_id == user_id)
+    if habit_id:
+        query = query.where(models.Habit.id == habit_id)
+    habits = list(db.scalars(query))
+
+    total_expected = 0
+    total_done = 0
+
+    for habit in habits:
+        # Get all check-ins for this habit to find start_date and done count
+        check_ins = list(
+            db.scalars(
+                select(models.CheckIn).where(models.CheckIn.habit_id == habit.id)
+            )
+        )
+
+        # Determine start date
+        habit_created_date = habit.created_at.date()
+        check_in_dates = [c.check_date for c in check_ins]
+        start_date = min([habit_created_date] + check_in_dates)
+
+        if habit.frequency == "daily":
+            # Check if there is a check-in for today
+            has_today_checkin = any(c.check_date == today for c in check_ins)
+            end_date = today if has_today_checkin else yesterday
+
+            # If start_date is in the future relative to end_date, we skip this habit
+            if start_date > end_date:
+                continue
+
+            # Expected days: from start_date to end_date
+            expected = (end_date - start_date).days + 1
+            # Done check-ins in the range [start_date, end_date]
+            done = sum(
+                1 for c in check_ins
+                if c.status == "done" and start_date <= c.check_date <= end_date
+            )
+            total_expected += expected
+            total_done += done
+
+        elif habit.frequency == "weekly":
+            # Expected weeks: past weekly periods
+            days_diff = (today - start_date).days
+            expected = days_diff // 7
+
+            done = 0
+            for i in range(expected):
+                period_start = start_date + timedelta(days=i * 7)
+                period_end = period_start + timedelta(days=6)
+
+                # Check if there is at least one 'done' check-in in this period
+                if any(
+                    c.status == "done" and period_start <= c.check_date <= period_end
+                    for c in check_ins
+                ):
+                    done += 1
+
+            # Check ongoing week (current week)
+            current_week_start = start_date + timedelta(days=expected * 7)
+            current_week_end = current_week_start + timedelta(days=6)
+            
+            # If the user has already done the habit in the current ongoing week,
+            # count it as expected and completed!
+            if any(
+                c.status == "done" and current_week_start <= c.check_date <= current_week_end
+                for c in check_ins
+            ):
+                expected += 1
+                done += 1
+
+            total_expected += expected
+            total_done += done
+
+    return total_expected, total_done
+
+
+def get_user_stats(db: Session, user_id: str, today: date | None = None) -> dict[str, Any]:
+    today = today or date.today()
+    total_expected, total_done = calculate_expected_and_done(db, user_id, today=today)
 
     habit_count = db.scalar(
-        select(func.count(Habit.id)).where(Habit.user_id == user_id)
+        select(func.count(models.Habit.id)).where(models.Habit.user_id == user_id)
     ) or 0
     active_habit_count = db.scalar(
-        select(func.count(Habit.id)).where(
-            Habit.user_id == user_id, Habit.is_active.is_(True)
+        select(func.count(models.Habit.id)).where(
+            models.Habit.user_id == user_id, models.Habit.is_active.is_(True)
         )
     ) or 0
 
     return {
-        "total_check_ins": total,
-        "done_count": done,
-        "missed_count": missed,
-        "completion_rate": round(done / total, 2) if total else 0.0,
+        "total_check_ins": total_expected,
+        "done_count": total_done,
+        "missed_count": total_expected - total_done,
+        "completion_rate": round(total_done / total_expected, 2) if total_expected > 0 else 0.0,
         "habit_count": habit_count,
         "active_habit_count": active_habit_count,
     }

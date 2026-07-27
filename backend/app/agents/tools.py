@@ -4,13 +4,14 @@ grows unboundedly and these run on the latency-sensitive coaching path.
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import CheckIn, FailureReflection
+from app.services.stats_service import calculate_expected_and_done
 
 # Streak lookback window; a streak longer than this is reported as the cap.
 _STREAK_WINDOW = 90
@@ -47,7 +48,7 @@ def get_current_streak(db: Session, user_id: str, habit_id: str) -> int:
 
 
 def get_user_failure_patterns(
-    db: Session, user_id: str, habit_id: str | None = None
+    db: Session, user_id: str, habit_id: str | None = None, today: date | None = None
 ) -> dict[str, Any]:
     """Aggregate the user's recorded failure categories and completion rate."""
     reflection_query = (
@@ -55,17 +56,14 @@ def get_user_failure_patterns(
         .where(FailureReflection.user_id == user_id)
         .group_by(FailureReflection.category)
     )
-    check_in_query = select(
-        func.count(CheckIn.id),
-        func.coalesce(func.sum(case((CheckIn.status == "done", 1), else_=0)), 0),
-    ).where(CheckIn.user_id == user_id)
     if habit_id:
         reflection_query = reflection_query.where(FailureReflection.habit_id == habit_id)
-        check_in_query = check_in_query.where(CheckIn.habit_id == habit_id)
 
     category_counts: dict[str, int] = dict(db.execute(reflection_query).all())
-    total, done = db.execute(check_in_query).one()
-    completion_rate = round(done / total, 2) if total else 0.0
+    total_expected, total_done = calculate_expected_and_done(
+        db, user_id, habit_id=habit_id, today=today
+    )
+    completion_rate = round(total_done / total_expected, 2) if total_expected > 0 else 0.0
 
     top_category = None
     if category_counts:
