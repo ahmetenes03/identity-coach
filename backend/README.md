@@ -75,10 +75,28 @@ Kullanıcı alışkanlık kaçırdığında devreye giren analiz ve koçluk meka
 Kullanıcının ilerlemesini ve mazeret örüntülerini görselleştirmek için veriler sağlar.
 
 *   ### `GET /api/stats/overview`
-    *   **Ne Yapar?** Toplam check-in, tamamlanan/kaçırılan check-in sayıları ve genel alışkanlık tamamlanma oranını döner.
+    *   **Ne Yapar?** Toplam check-in, tamamlanan/kaçırılan check-in sayıları, genel alışkanlık tamamlanma oranını (`completion_rate`) ve son 7 güne ait haftalık başarı oranını (`weekly_completion_rate`) döner.
     
 *   ### `GET /api/stats/weekly`
-    *   **Ne Yapar?** Son 7 güne ait günlük tamamlanan ve kaçırılan alışkanlık sayılarını döner (haftalık grafikler için kullanılır).
+    *   **Ne Yapar?** Günlük tamamlanan ve kaçırılan alışkanlık sayılarını döner.
+    *   **Parametreler (Query):** `days` (opsiyonel, varsayılan 7 - örn. `days=30` verilerek 30 günlük ilerleme verisi çekilebilir), `today` (opsiyonel).
     
 *   ### `GET /api/stats/excuses`
-    *   **Ne Yapar?** Kullanıcının şimdiye kadar bildirdiği mazeretlerin kategorisel dağılımını ve adetlerini döner. (Örn: En çok "Zaman" veya "Enerji" kaynaklı mı aksatıldığını gösterir).
+    *   **Ne Yapar?** Kullanıcının şimdiye kadar bildirdiği mazeretlerin kategorisel dağılımını ve adetlerini döner.
+
+*   ### `GET /api/stats/missed-days`
+    *   **Ne Yapar?** Kullanıcının check-in'leri en çok hangi günlerde kaçırdığını gün ismi ("Pazartesi", "Salı" vb.) ve kaçırma sayılarıyla birlikte azalan sırada döner.
+
+---
+
+## 6. Haftalık Özet Raporu API'leri (Weekly Reports)
+Kullanıcının haftalık ilerlemesini değerlendirir, istatistikleri derler ve AI koç geri bildirimi içeren haftalık özet raporları sunar.
+
+*   ### `GET /api/reports`
+    *   **Ne Yapar?** Oturum açmış kullanıcının sistemdeki tüm haftalık raporlarını listeler (başlangıç tarihine göre en yeniden eskiye).
+
+*   ### `POST /api/reports/generate`
+    *   **Ne Yapar?** Belirli bir dönem için haftalık rapor derler ve AI koç değerlendirmesi ekleyerek kaydeder.
+    *   **Parametreler (JSON, opsiyonel):** `start_date`, `end_date`.
+    *   **Özellik:** Eğer tarih parametreleri boş geçilirse, otomatik olarak en son tamamlanmış olan Pazartesi - Pazar haftasını hedefler. Aynı tarih aralığı için mükerrer rapor oluşturulmasını engeller.
+
