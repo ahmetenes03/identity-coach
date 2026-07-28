@@ -31,7 +31,11 @@ class Retriever:
         embedding = await self._embedder.embed_text(failure_reason)
 
         strategies = self._store.search_similar_strategies(
-            db, embedding, limit=top_k_strategies, category=category
+            db,
+            embedding,
+            limit=top_k_strategies,
+            category=category,
+            user_id=user_id,
         )
         past_failures = self._store.search_similar_failures(
             db,

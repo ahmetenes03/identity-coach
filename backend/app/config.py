@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     # size, cost, and prompt-injection surface.
     coach_reason_max_chars: int = 2000
     coach_strategy_top_k: int = 3
+    # Kullanıcı başına günlük koçluk çağrısı üst sınırı (LLM maliyet freni).
+    coach_daily_limit: int = 20
+    # Geri bildirim boost'u: strateji başına net 👍/👎 skorunun benzerlik
+    # puanına katkısı (clamp ±3 → maks ±0.18).
+    feedback_boost_step: float = 0.06
     # Seed the strategy pool on startup when the table is empty.
     auto_seed_strategies: bool = True
 

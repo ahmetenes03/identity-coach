@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import RecommendationCard from "../components/RecommendationCard";
+import StrategyFeedbackPanel from "../components/StrategyFeedbackPanel";
 import { getRecommendation } from "../services/recommendationService";
 import { getApiErrorMessage } from "../services/api";
 import "../styles/recommendation.css";
@@ -96,7 +97,14 @@ function Recommendation() {
         )}
 
         {!loading && !error && recommendation && (
-          <RecommendationCard recommendation={recommendation} />
+          <>
+            <RecommendationCard recommendation={recommendation} />
+
+            <StrategyFeedbackPanel
+              interactionId={recommendation.interactionId}
+              strategies={recommendation.rawStrategies}
+            />
+          </>
         )}
       </div>
     </main>

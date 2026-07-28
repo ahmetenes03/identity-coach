@@ -72,6 +72,17 @@ async def process_reflection(
     streak = get_current_streak(db, user.id, habit.id)
     patterns = get_user_failure_patterns(db, user.id, habit.id)
 
+    # Geçmiş benzer denemeler koça bağlam olur ("geçen sefer de yorgunluktan
+    # kaçırmıştın" kişiselleştirmesi). Kısa tutulur; serbest metin kırpılır.
+    past_failure_lines = [
+        (
+            f"- {item['reflection'].created_at.date().isoformat()} "
+            f"({CATEGORY_LABELS_TR.get(item['reflection'].category, item['reflection'].category)}): "
+            f"{item['reflection'].reason_text[:80]}"
+        )
+        for item in retrieved["past_failures"][:2]
+    ]
+
     # 4. Generate the coaching message; degrade to offline on any LLM error so
     #    the endpoint never fails because of an external provider.
     coach_kwargs = dict(
@@ -82,6 +93,7 @@ async def process_reflection(
         top_pattern=patterns.get("top_category"),
         strategies=strategies,
         reason_text=reason_text,
+        past_failures=past_failure_lines or None,
         temperature=settings.llm_temperature,
     )
     agent = CoachAgent()
@@ -112,6 +124,7 @@ async def process_reflection(
 
     return {
         "reflection_id": reflection.id,
+        "interaction_id": interaction.id,
         "category": category,
         "category_label": CATEGORY_LABELS_TR.get(category, category),
         "message": message,

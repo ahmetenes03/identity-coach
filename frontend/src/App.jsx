@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Home from "./pages/Home";
@@ -8,8 +9,10 @@ import HabitCreate from "./pages/HabitCreate";
 import HabitEdit from "./pages/HabitEdit";
 import CheckIn from "./pages/CheckIn";
 import Recommendation from "./pages/Recommendation";
-import Report from "./pages/Report";
 import ProtectedRoute from "./components/ProtectedRoute";
+
+// Report, recharts'ı taşıyor (~büyük chunk); route'a girilince yüklenir.
+const Report = lazy(() => import("./pages/Report"));
 
 function App() {
   return (
@@ -64,15 +67,17 @@ function App() {
             </ProtectedRoute>
           }
         />
-      <Route
-        path="/report"
-        element={
-         <ProtectedRoute>
-           <Report />
-         </ProtectedRoute>
+        <Route
+          path="/report"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<p style={{ padding: 24 }}>Rapor yükleniyor...</p>}>
+                <Report />
+              </Suspense>
+            </ProtectedRoute>
           }
         />
-          </Routes>
+      </Routes>
     </BrowserRouter>
   );
 }

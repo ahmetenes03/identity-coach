@@ -11,6 +11,7 @@ import {
   FaFileAlt,
   FaSmile,
   FaLightbulb,
+  FaBell,
 } from "react-icons/fa";
 
 import HabitCard from "../components/HabitCard";
@@ -278,6 +279,24 @@ function Dashboard() {
         checkIn.check_date === todayLocal()
     ) ?? null;
 
+  /*
+   * Bugün henüz check-in yapılmamış aktif alışkanlıklar; kullanıcının
+   * seçtiği tercih saatine (preferred_time) göre sıralanır.
+   */
+  const TIME_ORDER = { morning: 0, noon: 1, evening: 2, anytime: 3 };
+  const TIME_LABELS = {
+    morning: "🌞 Sabah",
+    noon: "☀️ Öğlen",
+    evening: "🌙 Akşam",
+    anytime: "✨ Serbest",
+  };
+  const pendingToday = habits
+    .filter((habit) => habit.is_active && !getTodayCheckIn(habit.id))
+    .sort(
+      (a, b) =>
+        (TIME_ORDER[a.preferred_time] ?? 3) - (TIME_ORDER[b.preferred_time] ?? 3)
+    );
+
   return (
     <div className="dashboard-page">
       <aside className="dashboard-sidebar">
@@ -353,6 +372,31 @@ function Dashboard() {
           <div className="error">
             {apiError}
           </div>
+        )}
+
+        {!loading && pendingToday.length > 0 && (
+          <section className="reminder-strip">
+            <div className="reminder-strip-head">
+              <FaBell />
+              <strong>Bugün seni bekleyenler</strong>
+              <span>
+                {pendingToday.length} alışkanlık check-in bekliyor
+              </span>
+            </div>
+
+            <div className="reminder-strip-items">
+              {pendingToday.map((habit) => (
+                <Link
+                  key={habit.id}
+                  to={`/check-in/${habit.id}`}
+                  className="reminder-chip"
+                >
+                  <em>{TIME_LABELS[habit.preferred_time] ?? "✨ Serbest"}</em>
+                  {habit.title}
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
 
         <section className="stats-grid dashboard-stats-grid">

@@ -5,12 +5,14 @@ import { FaCheckCircle } from "react-icons/fa";
 import Button from "../components/Button";
 import MoodRating from "../components/MoodRating";
 import FailureReasonForm from "../components/FailureReasonForm";
+import StrategyFeedbackPanel from "../components/StrategyFeedbackPanel";
 
 import {
   createCheckIn,
   getCheckIns,
   getHabitById,
 } from "../services/habitService";
+import { getLatestCoachInteraction } from "../services/coachService";
 
 import { getApiErrorMessage } from "../services/api";
 import { todayLocal } from "../utils/date";
@@ -40,6 +42,8 @@ function CheckIn() {
   const [submitting, setSubmitting] = useState(false);
   const [alreadyCheckedIn, setAlreadyCheckedIn] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Bu alışkanlık için henüz oylanmamış son koç önerisi (varsa sorulur).
+  const [pendingFeedback, setPendingFeedback] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -48,9 +52,11 @@ function CheckIn() {
       setLoading(true);
 
       try {
-        const [selectedHabit, checkIns] = await Promise.all([
+        const [selectedHabit, checkIns, latestInteraction] = await Promise.all([
           getHabitById(id),
           getCheckIns(),
+          // Geri bildirim sorusu kritik değil; hata verirse akışı bozmasın.
+          getLatestCoachInteraction(id).catch(() => null),
         ]);
 
         if (ignore) return;
@@ -68,6 +74,7 @@ function CheckIn() {
 
         setHabit(selectedHabit);
         setAlreadyCheckedIn(Boolean(todayCheckIn));
+        setPendingFeedback(latestInteraction ?? null);
         setApiError("");
       } catch (error) {
         if (!ignore) {
@@ -272,6 +279,15 @@ function CheckIn() {
           Bugün <strong>{habit.title}</strong> alışkanlığını
           gerçekleştirdin mi?
         </p>
+
+        {pendingFeedback && (
+          <StrategyFeedbackPanel
+            interactionId={pendingFeedback.interaction_id}
+            strategies={pendingFeedback.strategies}
+            title="Geçen sefer önerdiğim stratejiler işe yaradı mı?"
+            onAllVoted={() => setPendingFeedback(null)}
+          />
+        )}
 
         {apiError && (
           <div className="checkin-error">

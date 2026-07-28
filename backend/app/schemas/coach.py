@@ -28,6 +28,7 @@ class StrategyOut(BaseModel):
 
 class CoachResponse(BaseModel):
     reflection_id: str
+    interaction_id: str
     category: str
     category_label: str
     message: str
@@ -36,3 +37,19 @@ class CoachResponse(BaseModel):
     top_pattern: str | None = None
     provider: str
     model: str
+
+
+class StrategyFeedbackCreate(BaseModel):
+    interaction_id: str = Field(min_length=1, max_length=36)
+    strategy_id: str = Field(min_length=1, max_length=36)
+    helpful: bool
+
+
+class LatestInteractionRead(BaseModel):
+    """Geri bildirim istenecek son koçluk etkileşimi (henüz oylanmamış)."""
+
+    interaction_id: str
+    habit_id: str
+    category_label: str | None = None
+    strategies: list[StrategyOut]
+    created_at: str

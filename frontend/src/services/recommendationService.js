@@ -64,6 +64,9 @@ export const getRecommendation = async ({
   const top = strategies[0] || {};
 
   return {
+    // Geri bildirim (👍/👎) gönderimi için ham veriler.
+    interactionId: coach.interaction_id,
+    rawStrategies: strategies,
     category_label: coach.category_label,
     // Koçun kişiselleştirilmiş mesajı kartın ana metni olur.
     title: top.title || "Sana özel öneri",

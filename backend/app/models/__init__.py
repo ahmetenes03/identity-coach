@@ -7,6 +7,7 @@ from app.models.user_statistic import UserStatistic
 from app.models.failure_reflection import FailureReflection
 from app.models.coach_interaction import CoachInteraction
 from app.models.weekly_report import WeeklyReport
+from app.models.strategy_feedback import StrategyFeedback
 
 __all__ = [
     "TimestampMixin",
@@ -19,4 +20,5 @@ __all__ = [
     "FailureReflection",
     "CoachInteraction",
     "WeeklyReport",
+    "StrategyFeedback",
 ]

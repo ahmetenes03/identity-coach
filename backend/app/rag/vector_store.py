@@ -12,10 +12,11 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.models import FailureReflection, Strategy
+from app.config import get_settings
+from app.models import FailureReflection, Strategy, StrategyFeedback
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -36,13 +37,36 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
 
 
 class VectorStore:
+    @staticmethod
+    def _user_feedback_boosts(db: Session, user_id: str) -> dict[str, float]:
+        """Kullanıcının strateji başına net 👍/👎 skorundan (clamp ±3) puan
+        katkısı üretir: işe yaradığı kanıtlanan stratejiler öne çıkar,
+        yaramayanlar geriler.
+        """
+        step = get_settings().feedback_boost_step
+        rows = db.execute(
+            select(
+                StrategyFeedback.strategy_id,
+                func.sum(case((StrategyFeedback.helpful, 1), else_=-1)),
+            )
+            .where(StrategyFeedback.user_id == user_id)
+            .group_by(StrategyFeedback.strategy_id)
+        ).all()
+        return {
+            strategy_id: step * max(-3, min(3, int(net or 0)))
+            for strategy_id, net in rows
+        }
+
     def search_similar_strategies(
         self,
         db: Session,
         embedding: list[float],
         limit: int = 3,
         category: str | None = None,
+        user_id: str | None = None,
     ) -> list[dict[str, Any]]:
+        boosts = self._user_feedback_boosts(db, user_id) if user_id else {}
+
         strategies = list(db.scalars(select(Strategy)))
         scored: list[dict[str, Any]] = []
         for strategy in strategies:
@@ -53,6 +77,8 @@ class VectorStore:
             # topically-matched strategy is preferred on near-ties.
             if category and strategy.trigger_category == category:
                 score += 0.1
+            # Kişiselleştirme: bu kullanıcıda işe yarayan strateji öne çıkar.
+            score += boosts.get(strategy.id, 0.0)
             scored.append({"strategy": strategy, "score": score})
 
         scored.sort(key=lambda item: item["score"], reverse=True)
