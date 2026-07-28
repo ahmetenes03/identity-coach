@@ -242,3 +242,48 @@
     padding:0;
   }
 }
+/* --- AI Koç Değerlendirmesi (haftalık /api/reports) --------------------- */
+.report-ai-evaluation {
+  border: 1px solid #c7d9f2;
+  background: linear-gradient(135deg, #f2f7ff, #eef4ff);
+}
+
+.report-ai-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.report-ai-heading svg {
+  color: #1e73e8;
+  font-size: 18px;
+}
+
+.report-ai-heading h2 {
+  margin: 0;
+}
+
+.report-ai-period {
+  margin-left: auto;
+  color: #5a6e88;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.report-ai-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.report-ai-stats span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(30, 115, 232, 0.1);
+  color: #1257c4;
+  font-size: 12.5px;
+  font-weight: 700;
+}

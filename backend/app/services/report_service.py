@@ -129,8 +129,7 @@ async def generate_weekly_report(
     ]
 
     try:
-        result = await agent._llm.chat(messages, temperature=0.7)
-        ai_evaluation = (result.get("content") or "").strip()
+        ai_evaluation = await agent.generate_text(messages, temperature=0.7)
         if not ai_evaluation:
             raise ValueError("empty ai evaluation content")
     except Exception:

@@ -20,6 +20,7 @@ import {
 
 import { getStoredName } from "../services/authService";
 import { getApiErrorMessage } from "../services/api";
+import { getOrGenerateLatestReport } from "../services/reportService";
 import { todayLocal } from "../utils/date";
 
 import "../styles/report.css";
@@ -36,6 +37,9 @@ function Report() {
   const [checkIns, setCheckIns] = useState([]);
   const [overview, setOverview] = useState(null);
   const [weekly, setWeekly] = useState([]);
+  // Geçen haftanın AI değerlendirmeli raporu (/api/reports); alınamazsa
+  // sayfa kural-tabanlı yerel değerlendirmeye geri düşer.
+  const [aiReport, setAiReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
 
@@ -53,11 +57,13 @@ function Report() {
           checkInsData,
           overviewData,
           weeklyData,
+          aiReportData,
         ] = await Promise.all([
           getHabits(),
           getCheckIns(),
           getOverview(),
           getWeekly(todayLocal()),
+          getOrGenerateLatestReport(),
         ]);
 
         if (ignore) {
@@ -68,6 +74,7 @@ function Report() {
         setCheckIns(checkInsData ?? []);
         setOverview(overviewData ?? null);
         setWeekly(weeklyData ?? []);
+        setAiReport(aiReportData ?? null);
         setApiError("");
       } catch (error) {
         if (!ignore) {
@@ -344,6 +351,35 @@ function Report() {
                 {reportSummary.evaluation}
               </p>
             </section>
+
+            {aiReport?.ai_evaluation && (
+              <section className="report-evaluation report-ai-evaluation">
+                <div className="report-ai-heading">
+                  <FaBrain />
+                  <h2>AI Koç Değerlendirmesi</h2>
+                  <span className="report-ai-period">
+                    {REPORT_DATE_FORMATTER.format(
+                      new Date(`${aiReport.start_date}T00:00:00`)
+                    )}{" "}
+                    –{" "}
+                    {REPORT_DATE_FORMATTER.format(
+                      new Date(`${aiReport.end_date}T00:00:00`)
+                    )}
+                  </span>
+                </div>
+
+                <p>{aiReport.ai_evaluation}</p>
+
+                <div className="report-ai-stats">
+                  <span>
+                    Haftalık başarı: %
+                    {Math.round((aiReport.completion_rate ?? 0) * 100)}
+                  </span>
+                  <span>✅ {aiReport.done_count} tamamlanan</span>
+                  <span>➖ {aiReport.missed_count} kaçırılan</span>
+                </div>
+              </section>
+            )}
           </>
         )}
       </article>

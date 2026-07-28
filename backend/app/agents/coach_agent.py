@@ -154,3 +154,13 @@ class CoachAgent:
         )
         result = await self._llm.chat(messages, temperature=temperature)
         return (result.get("content") or "").strip()
+
+    async def generate_text(
+        self, messages: list[dict], temperature: float = 0.7
+    ) -> str:
+        """Hazır mesaj listesiyle serbest üretim (ör. haftalık rapor
+        değerlendirmesi). Çağıranların ``_llm``'e doğrudan erişmesine gerek
+        bırakmaz; sağlayıcı soyutlaması agent'ın arkasında kalır.
+        """
+        result = await self._llm.chat(messages, temperature=temperature)
+        return (result.get("content") or "").strip()
