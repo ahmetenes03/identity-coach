@@ -1,3 +1,8 @@
+.auth-page {
+  position: relative;
+  min-height: 100vh;
+}
+
 .container {
   min-height: 100vh;
   display: flex;
@@ -20,7 +25,11 @@
   text-align: center;
   font-size: 34px;
   margin-bottom: 6px;
-  background: linear-gradient(120deg, var(--brand-600), var(--brand-400));
+  background: linear-gradient(
+    120deg,
+    var(--brand-600),
+    var(--brand-400)
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -32,6 +41,48 @@
   font-size: 18px;
   margin-bottom: 28px;
   font-weight: 500;
+}
+
+.page-back-button {
+  position: fixed;
+  top: 28px;
+  left: 32px;
+  z-index: 100;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 10px 16px;
+
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+
+  color: var(--brand-600);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+
+  transition:
+    color var(--transition),
+    background-color var(--transition),
+    transform var(--transition),
+    box-shadow var(--transition);
+}
+
+.page-back-button svg {
+  font-size: 13px;
+}
+
+.page-back-button:hover {
+  color: var(--brand-500);
+  background: var(--surface);
+  transform: translateX(-3px);
 }
 
 form {
@@ -57,12 +108,18 @@ label {
   padding: 13px;
   border: none;
   border-radius: var(--radius-sm);
-  background: linear-gradient(120deg, var(--brand-600), var(--brand-500));
+  background: linear-gradient(
+    120deg,
+    var(--brand-600),
+    var(--brand-500)
+  );
   color: #fff;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: filter var(--transition), transform var(--transition);
+  transition:
+    filter var(--transition),
+    transform var(--transition);
 }
 
 .primary-button:hover:not(:disabled) {
@@ -75,10 +132,20 @@ label {
   cursor: wait;
 }
 
-p {
+.auth-switch-text {
   text-align: center;
   margin-top: 20px;
   color: var(--ink-500);
+}
+
+.auth-switch-text a {
+  color: var(--brand-600);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-switch-text a:hover {
+  text-decoration: underline;
 }
 
 .required {
@@ -93,4 +160,25 @@ p {
   margin-top: 6px;
   font-size: 13px;
   color: var(--danger-fg);
+}
+
+@media (max-width: 640px) {
+  .page-back-button {
+    top: 16px;
+    left: 16px;
+    padding: 9px 13px;
+    font-size: 13px;
+  }
+
+  .container {
+    padding: 76px 16px 24px;
+  }
+
+  .card {
+    padding: 28px 22px;
+  }
+
+  .card h1 {
+    font-size: 30px;
+  }
 }

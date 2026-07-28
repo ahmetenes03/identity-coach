@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { FaArrowLeft } from "react-icons/fa";
+
 import Button from "../components/Button";
 import Input from "../components/Input";
 import AuthLayout from "../layouts/AuthLayout";
+
 import { loginUser } from "../services/authService";
 import { getApiErrorMessage } from "../services/api";
+
 import "../styles/auth.css";
 
 function Login() {
@@ -32,72 +36,102 @@ function Login() {
     }
 
     setErrors(newErrors);
+
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
 
-    setErrors({
-      ...errors,
-      [e.target.name]: "",
-    });
+    setFormData((currentFormData) => ({
+      ...currentFormData,
+      [name]: value,
+    }));
+
+    setErrors((currentErrors) => ({
+      ...currentErrors,
+      [name]: "",
+    }));
 
     setApiError("");
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      return;
+    }
 
     try {
       await loginUser(formData);
       navigate("/dashboard");
     } catch (error) {
       setApiError(
-        getApiErrorMessage(error, "Giriş işlemi sırasında bir hata oluştu.")
+        getApiErrorMessage(
+          error,
+          "Giriş işlemi sırasında bir hata oluştu."
+        )
       );
     }
   };
 
   return (
-    <AuthLayout title="Identity Coach" subtitle="Giriş Yap">
-      {apiError && <div className="error">{apiError}</div>}
+    <div className="auth-page">
+      <Link
+        to="/"
+        className="page-back-button"
+      >
+        <FaArrowLeft />
+        Anasayfaya Dön
+      </Link>
 
-      <form onSubmit={handleSubmit}>
-        <Input
-          label="E-posta"
-          type="email"
-          name="email"
-          placeholder="ornek@mail.com"
-          value={formData.email}
-          onChange={handleChange}
-          error={errors.email}
-          required
-        />
+      <AuthLayout
+        title="Identity Coach"
+        subtitle="Giriş Yap"
+      >
+        {apiError && (
+          <div className="error">
+            {apiError}
+          </div>
+        )}
 
-        <Input
-          label="Şifre"
-          type="password"
-          name="password"
-          placeholder="Şifrenizi girin"
-          value={formData.password}
-          onChange={handleChange}
-          error={errors.password}
-          required
-        />
+        <form onSubmit={handleSubmit}>
+          <Input
+            label="E-posta"
+            type="email"
+            name="email"
+            placeholder="ornek@mail.com"
+            value={formData.email}
+            onChange={handleChange}
+            error={errors.email}
+            required
+          />
 
-        <Button type="submit">Giriş Yap</Button>
-      </form>
+          <Input
+            label="Şifre"
+            type="password"
+            name="password"
+            placeholder="Şifrenizi girin"
+            value={formData.password}
+            onChange={handleChange}
+            error={errors.password}
+            required
+          />
 
-      <p>
-        Hesabın yok mu? <Link to="/register">Kayıt Ol</Link>
-      </p>
-    </AuthLayout>
+          <Button type="submit">
+            Giriş Yap
+          </Button>
+        </form>
+
+        <p className="auth-switch-text">
+          Hesabın yok mu?{" "}
+          <Link to="/register">
+            Kayıt Ol
+          </Link>
+        </p>
+      </AuthLayout>
+    </div>
   );
 }
 
