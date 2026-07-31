@@ -66,12 +66,7 @@ async def generate_report(
             models.WeeklyReport.end_date == end_date,
         )
     )
-    if existing_report:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A weekly report already exists for this period",
-        )
-
     return await report_service.generate_weekly_report(
-        db, current_user.id, start_date, end_date
+        db, current_user.id, start_date, end_date,
+        existing_report=existing_report,
     )

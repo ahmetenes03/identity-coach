@@ -15,7 +15,7 @@ import {
 
 import {
   getOverview,
-  getWeekly,
+  getCurrentWeekByHabit,
 } from "../services/statsService";
 
 import { getStoredName } from "../services/authService";
@@ -25,20 +25,77 @@ import { todayLocal } from "../utils/date";
 
 import "../styles/report.css";
 
-const REPORT_DATE_FORMATTER = new Intl.DateTimeFormat(
-  "tr-TR",
-  {
+const REPORT_DATE_FORMATTER =
+  new Intl.DateTimeFormat("tr-TR", {
     dateStyle: "long",
+  });
+
+/*
+ * Daha önce veritabanına kaydedilmiş eski AI metinlerini
+ * de ekranda anlaşılır hâle getirir.
+ */
+const formatAiEvaluation = (aiReport) => {
+  if (!aiReport?.ai_evaluation) {
+    return "";
   }
-);
+
+  const doneCount =
+    Number(aiReport.done_count ?? 0);
+
+  const missedCount =
+    Number(aiReport.missed_count ?? 0);
+
+  const expectedCount =
+    doneCount + missedCount;
+
+  const successRate = Math.round(
+    Number(aiReport.completion_rate ?? 0) * 100
+  );
+
+  const clearSummary =
+    `Pazartesiden bugüne kadar değerlendirilen ` +
+    `${expectedCount} alışkanlık uygulamasının ` +
+    `${doneCount} tanesini gerçekleştirdin. ` +
+    `Şu ana kadarki haftalık başarı oranın ` +
+    `%${successRate}.`;
+
+  /*
+   * Eski fallback cümlesini yenisiyle değiştirir.
+   */
+  if (
+    /Bu hafta %\d+ başarı oranıyla \d+ check-in tamamladın\./
+      .test(aiReport.ai_evaluation)
+  ) {
+    return aiReport.ai_evaluation.replace(
+      /Bu hafta %\d+ başarı oranıyla \d+ check-in tamamladın\./,
+      clearSummary
+    );
+  }
+
+  /*
+   * Yeni backend metni zaten doğruysa tekrar ekleme.
+   */
+  if (
+    aiReport.ai_evaluation.startsWith(
+      "Bu hafta toplam"
+    )
+  ) {
+    return aiReport.ai_evaluation;
+  }
+
+  /*
+   * Gemini farklı bir giriş cümlesi oluşturduysa
+   * AI metnine dokunmadan önüne açık özeti ekler.
+   */
+  return `${clearSummary} ${aiReport.ai_evaluation}`;
+};
 
 function Report() {
   const [habits, setHabits] = useState([]);
   const [checkIns, setCheckIns] = useState([]);
   const [overview, setOverview] = useState(null);
-  const [weekly, setWeekly] = useState([]);
-  // Geçen haftanın AI değerlendirmeli raporu (/api/reports); alınamazsa
-  // sayfa kural-tabanlı yerel değerlendirmeye geri düşer.
+  const [currentWeek, setCurrentWeek] =
+    useState(null);
   const [aiReport, setAiReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
@@ -56,15 +113,28 @@ function Report() {
           habitsData,
           checkInsData,
           overviewData,
-          weeklyData,
-          aiReportData,
+          currentWeekData,
         ] = await Promise.all([
           getHabits(),
           getCheckIns(),
           getOverview(),
-          getWeekly(todayLocal()),
-          getOrGenerateLatestReport(),
+          getCurrentWeekByHabit(todayLocal()),
         ]);
+
+        /*
+         * AI raporu haftanın pazartesi gününden
+         * bugüne kadar olan dönemi kapsar.
+         */
+        const reportEndDate = todayLocal();
+
+        const aiReportData =
+          currentWeekData?.start_date <=
+          reportEndDate
+            ? await getOrGenerateLatestReport(
+                currentWeekData.start_date,
+                reportEndDate
+              )
+            : null;
 
         if (ignore) {
           return;
@@ -73,7 +143,9 @@ function Report() {
         setHabits(habitsData ?? []);
         setCheckIns(checkInsData ?? []);
         setOverview(overviewData ?? null);
-        setWeekly(weeklyData ?? []);
+        setCurrentWeek(
+          currentWeekData ?? null
+        );
         setAiReport(aiReportData ?? null);
         setApiError("");
       } catch (error) {
@@ -100,79 +172,95 @@ function Report() {
   }, []);
 
   const reportSummary = useMemo(() => {
-    /*
-     * Genel başarı oranı backend'deki overview endpoint'inden gelir.
-     * Bu oran rapor kartında tarihsel başarı oranı olarak gösterilir.
-     */
-    const successRate = overview
-      ? Math.round(
-          (overview.completion_rate ?? 0) * 100
-        )
-      : 0;
+    const successRate = Math.round(
+      (
+        currentWeek?.totals
+          ?.completion_rate ?? 0
+      ) * 100
+    );
 
     /*
-     * Ortalama ruh hâli bütün geçmiş check-in kayıtları üzerinden
-     * hesaplanır.
+     * Yalnızca içinde bulunulan haftada girilen
+     * ruh hâli puanları kullanılır.
      */
     const moodValues = checkIns
-      .map((checkIn) => Number(checkIn.mood_score))
-      .filter((value) => Number.isFinite(value));
+      .filter((checkIn) => {
+        const isInCurrentWeek =
+          currentWeek?.start_date &&
+          checkIn.check_date >=
+            currentWeek.start_date &&
+          checkIn.check_date <= todayLocal();
 
-    const averageMood = moodValues.length
-      ? (
-          moodValues.reduce(
-            (total, moodValue) => total + moodValue,
-            0
-          ) / moodValues.length
-        ).toFixed(1)
-      : "–";
+        const hasMood =
+          checkIn.mood_score !== null &&
+          checkIn.mood_score !== undefined;
 
-    /*
-     * Haftalık tamamlanan ve kaçırılan check-in sayıları yalnızca
-     * son 7 günlük weekly verisi üzerinden hesaplanır.
-     */
-    const weeklyDone = weekly.reduce(
-      (total, day) =>
-        total + Number(day.done ?? 0),
-      0
-    );
+        return isInCurrentWeek && hasMood;
+      })
+      .map((checkIn) =>
+        Number(checkIn.mood_score)
+      )
+      .filter((value) =>
+        Number.isFinite(value)
+      );
 
-    const weeklyMissed = weekly.reduce(
-      (total, day) =>
-        total + Number(day.missed ?? 0),
-      0
-    );
+    const averageMood =
+      moodValues.length > 0
+        ? (
+            moodValues.reduce(
+              (total, moodValue) =>
+                total + moodValue,
+              0
+            ) / moodValues.length
+          ).toFixed(1)
+        : "–";
 
-    const weeklyTotalCheckIns =
-      weeklyDone + weeklyMissed;
+    const weeklyDone =
+      currentWeek?.totals?.done ?? 0;
 
-    const weeklySuccessRate = weeklyTotalCheckIns
-      ? Math.round(
-          (weeklyDone / weeklyTotalCheckIns) * 100
-        )
-      : 0;
+    const weeklyExplicitMissed =
+      currentWeek?.totals
+        ?.explicit_missed ?? 0;
 
-    /*
-     * Genel değerlendirme yalnızca son 7 günlük verilere göre
-     * oluşturulur. Böylece tarihsel başarı oranı haftalık yorumla
-     * karıştırılmaz.
-     */
+    const weeklyNotCheckedIn =
+      currentWeek?.totals
+        ?.not_checked_in ?? 0;
+
+    const weeklyNotDone =
+      weeklyExplicitMissed +
+      weeklyNotCheckedIn;
+
+    const weeklyExpected =
+      currentWeek?.totals?.expected ?? 0;
+
+    const weeklySuccessRate =
+      weeklyExpected > 0
+        ? Math.round(
+            (
+              weeklyDone /
+              weeklyExpected
+            ) * 100
+          )
+        : 0;
+
     let evaluation =
-      "Bu hafta için henüz check-in bulunmuyor. Düzenli check-in yaptıkça gelişimin hakkında daha anlamlı değerlendirmeler oluşturulacaktır.";
+      "Bu hafta için henüz alışkanlık uygulaması beklenmiyor. Düzenli check-in yaptıkça gelişimin hakkında daha anlamlı değerlendirmeler oluşturulacaktır.";
 
     if (
-      weeklyTotalCheckIns > 0 &&
-      weeklyTotalCheckIns < 4
+      weeklyExpected > 0 &&
+      weeklyExpected < 4
     ) {
       evaluation =
-        "Bu haftaya ait henüz sınırlı sayıda check-in bulunuyor. Daha anlamlı bir gelişim değerlendirmesi için birkaç gün daha düzenli check-in yapmalısın.";
-    } else if (weeklyTotalCheckIns >= 4) {
+        "Bu haftaya ait henüz sınırlı veri bulunuyor. Daha anlamlı bir gelişim değerlendirmesi için birkaç gün daha düzenli check-in yapmalısın.";
+    } else if (weeklyExpected >= 4) {
       if (weeklySuccessRate >= 80) {
         evaluation =
           "Bu hafta alışkanlıklarını büyük ölçüde sürdürebildin. Mevcut düzenini koruman uzun vadeli istikrarını destekleyecektir.";
-      } else if (weeklySuccessRate >= 50) {
+      } else if (
+        weeklySuccessRate >= 50
+      ) {
         evaluation =
-          "Bu hafta alışkanlıklarını kısmen sürdürebildin. Kaçırdığın günlerde tekrar eden nedenleri incelemek rutinini güçlendirmene yardımcı olabilir.";
+          "Bu hafta alışkanlıklarını kısmen sürdürebildin. Yapılmayan alışkanlıkların nedenlerini incelemek rutinini güçlendirmene yardımcı olabilir.";
       } else {
         evaluation =
           "Bu hafta alışkanlıklarını sürdürmekte zorlanmış görünüyorsun. Daha küçük hedeflerle başlamak ve uygulama zamanını netleştirmek faydalı olabilir.";
@@ -183,12 +271,14 @@ function Report() {
       successRate,
       averageMood,
       weeklyDone,
-      weeklyMissed,
-      weeklyTotalCheckIns,
+      weeklyExplicitMissed,
+      weeklyNotCheckedIn,
+      weeklyNotDone,
+      weeklyExpected,
       weeklySuccessRate,
       evaluation,
     };
-  }, [checkIns, overview, weekly]);
+  }, [checkIns, currentWeek]);
 
   const handlePrint = () => {
     window.print();
@@ -223,16 +313,20 @@ function Report() {
               Identity Coach
             </span>
 
-            <h1>Haftalık Gelişim Raporu</h1>
+            <h1>
+              Haftalık Gelişim Raporu
+            </h1>
 
             <p>
-              {userName || "Kullanıcı"} için alışkanlık
-              gelişim özeti
+              {userName || "Kullanıcı"} için
+              alışkanlık gelişim özeti
             </p>
           </div>
 
           <time>
-            {REPORT_DATE_FORMATTER.format(new Date())}
+            {REPORT_DATE_FORMATTER.format(
+              new Date()
+            )}
           </time>
         </header>
 
@@ -251,93 +345,184 @@ function Report() {
             <section className="report-metrics">
               <div className="report-metric-card">
                 <strong>
-                  {overview?.active_habit_count ?? 0}
+                  {overview?.active_habit_count ??
+                    0}
                 </strong>
 
-                <span>Aktif alışkanlık</span>
+                <span>
+                  Aktif alışkanlık
+                </span>
               </div>
 
               <div className="report-metric-card">
                 <strong>
-                  %{reportSummary.successRate}
+                  %
+                  {
+                    reportSummary
+                      .successRate
+                  }
                 </strong>
 
-                <span>Başarı oranı</span>
+                <span>
+                  Haftalık başarı oranı
+                </span>
               </div>
 
               <div className="report-metric-card">
                 <strong>
-                  {overview?.total_check_ins ?? 0}
+                  {
+                    reportSummary
+                      .weeklyExpected
+                  }
                 </strong>
 
-                <span>Toplam check-in</span>
+                <span>
+                  Beklenen uygulama
+                </span>
               </div>
 
               <div className="report-metric-card">
                 <strong>
-                  {reportSummary.averageMood}
+                  {
+                    reportSummary
+                      .averageMood
+                  }
                 </strong>
 
-                <span>Ortalama ruh hali</span>
+                <span>
+                  Haftalık ortalama ruh
+                  hali
+                </span>
               </div>
             </section>
 
             <section className="report-weekly-summary">
               <div>
-                <span>Bu hafta tamamlanan</span>
+                <span>
+                  Bu hafta yapıldı
+                </span>
 
                 <strong>
-                  {reportSummary.weeklyDone}
+                  {
+                    reportSummary
+                      .weeklyDone
+                  }
                 </strong>
               </div>
 
               <div>
-                <span>Bu hafta kaçırılan</span>
+                <span>
+                  Bu hafta yapılmadı
+                </span>
 
                 <strong>
-                  {reportSummary.weeklyMissed}
+                  {
+                    reportSummary
+                      .weeklyNotDone
+                  }
                 </strong>
               </div>
             </section>
 
             <section className="report-section">
-              <h2>Haftalık Check-in Grafiği</h2>
+              <h2>
+                Haftalık Check-in Grafiği
+              </h2>
 
-              <WeeklyChart days={weekly} />
+              <WeeklyChart
+                data={currentWeek}
+              />
             </section>
 
             <section className="report-section">
-              <h2>Takip Edilen Alışkanlıklar</h2>
+              <h2>
+                Takip Edilen Alışkanlıklar
+              </h2>
 
               {habits.length === 0 ? (
                 <p className="report-empty-text">
-                  Henüz kayıtlı alışkanlık bulunmuyor.
+                  Henüz kayıtlı alışkanlık
+                  bulunmuyor.
                 </p>
               ) : (
                 <div className="report-table-wrapper">
                   <table className="report-table">
                     <thead>
                       <tr>
-                        <th>Alışkanlık</th>
-                        <th>Kimlik hedefi</th>
-                        <th>Sıklık</th>
+                        <th>
+                          Alışkanlık
+                        </th>
+
+                        <th>
+                          Kimlik hedefi
+                        </th>
+
+                        <th>
+                          Sıklık
+                        </th>
+
+                        <th>
+                          Başlangıç tarihi
+                        </th>
                       </tr>
                     </thead>
 
                     <tbody>
-                      {habits.map((habit) => (
-                        <tr key={habit.id}>
-                          <td>{habit.title}</td>
+                      {habits.map(
+                        (habit) => {
+                          const weeklyHabit =
+                            currentWeek
+                              ?.habits
+                              ?.find(
+                                (item) =>
+                                  item.habit_id ===
+                                  habit.id
+                              );
 
-                          <td>
-                            {habit.identity_text || "–"}
-                          </td>
+                          return (
+                            <tr key={habit.id}>
+                              <td>
+                                {habit.title}
+                              </td>
 
-                          <td>
-                            {habit.frequency || "–"}
-                          </td>
-                        </tr>
-                      ))}
+                              <td>
+                                {habit
+                                  .identity_text ||
+                                  "–"}
+                              </td>
+
+                              <td>
+                                {habit
+                                  .frequency ||
+                                  "–"}
+                              </td>
+
+                              <td>
+                                {habit.created_at
+                                  ? REPORT_DATE_FORMATTER
+                                      .format(
+                                        new Date(
+                                          `${
+                                            habit.created_at.slice(
+                                              0,
+                                              10
+                                            )
+                                          }T00:00:00`
+                                        )
+                                      )
+                                  : "–"}
+
+                                {weeklyHabit
+                                  ?.is_new && (
+                                  <span className="report-new-badge">
+                                    Yeni
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        }
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -345,10 +530,15 @@ function Report() {
             </section>
 
             <section className="report-evaluation">
-              <h2>Genel Değerlendirme</h2>
+              <h2>
+                Genel Değerlendirme
+              </h2>
 
               <p>
-                {reportSummary.evaluation}
+                {
+                  reportSummary
+                    .evaluation
+                }
               </p>
             </section>
 
@@ -356,27 +546,67 @@ function Report() {
               <section className="report-evaluation report-ai-evaluation">
                 <div className="report-ai-heading">
                   <FaBrain />
-                  <h2>AI Koç Değerlendirmesi</h2>
+
+                  <h2>
+                    AI Koç Değerlendirmesi
+                  </h2>
+
                   <span className="report-ai-period">
                     {REPORT_DATE_FORMATTER.format(
-                      new Date(`${aiReport.start_date}T00:00:00`)
+                      new Date(
+                        `${aiReport.start_date}T00:00:00`
+                      )
                     )}{" "}
                     –{" "}
                     {REPORT_DATE_FORMATTER.format(
-                      new Date(`${aiReport.end_date}T00:00:00`)
+                      new Date(
+                        `${aiReport.end_date}T00:00:00`
+                      )
                     )}
                   </span>
                 </div>
 
-                <p>{aiReport.ai_evaluation}</p>
+                <p>
+                  {formatAiEvaluation(
+                    aiReport
+                  )}
+                </p>
 
                 <div className="report-ai-stats">
                   <span>
-                    Haftalık başarı: %
-                    {Math.round((aiReport.completion_rate ?? 0) * 100)}
+                    Şu ana kadarki başarı: %
+                    {Math.round(
+                      (
+                        aiReport
+                          .completion_rate ?? 0
+                      ) * 100
+                    )}
                   </span>
-                  <span>✅ {aiReport.done_count} tamamlanan</span>
-                  <span>➖ {aiReport.missed_count} kaçırılan</span>
+
+                  <span>
+                    ✅{" "}
+                    {aiReport.done_count}{" "}
+                    kez yapıldı
+                  </span>
+
+                  <span>
+                    ➖{" "}
+                    {aiReport.missed_count}{" "}
+                    kez yapılmadı
+                  </span>
+
+                  {aiReport.provider && (
+                    <span>
+                      🤖 Kaynak:{" "}
+                      {aiReport.provider ===
+                      "gemini"
+                        ? "Gemini"
+                        : aiReport.provider ===
+                            "offline"
+                          ? "Çevrimdışı koç"
+                          : "Yedek değerlendirme"}
+                    </span>
+                  )}
                 </div>
               </section>
             )}

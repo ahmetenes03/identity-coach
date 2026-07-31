@@ -16,3 +16,11 @@ export const getWeekly = async (today) => {
   });
   return response.data;
 };
+
+export const getCurrentWeekByHabit = async (today) => {
+  const response = await api.get(
+    "/api/stats/current-week-by-habit",
+    { params: today ? { today } : undefined }
+  );
+  return response.data;
+};

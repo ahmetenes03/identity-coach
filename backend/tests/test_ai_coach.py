@@ -1,9 +1,12 @@
 """AI coaching layer tests — all run against the offline provider."""
 import asyncio
+from datetime import datetime
 
 import pytest
 
 from app.agents import classify_failure_reason
+from app import models
+from app.database import SessionLocal
 from app.llm.providers.offline import OfflineEmbedder
 from app.rag.vector_store import cosine_similarity
 
@@ -21,7 +24,14 @@ def _create_habit(client, headers, identity="Ben sağlıklı biriyim"):
         },
     )
     assert resp.status_code == 201, resp.text
-    return resp.json()["id"]
+    habit_id = resp.json()["id"]
+    # API tests use deterministic historical check-in dates.
+    db = SessionLocal()
+    habit = db.query(models.Habit).filter(models.Habit.id == habit_id).first()
+    habit.created_at = datetime(2026, 1, 1)
+    db.commit()
+    db.close()
+    return habit_id
 
 
 # --- unit: embeddings + classifier ------------------------------------------
@@ -234,6 +244,12 @@ def test_stats_overview_and_excuses(client, auth_headers):
     headers = auth_headers()
     habit_id = _create_habit(client, headers)
 
+    db = SessionLocal()
+    db_habit = db.query(models.Habit).filter(models.Habit.id == habit_id).first()
+    db_habit.created_at = datetime(2026, 7, 10)
+    db.commit()
+    db.close()
+
     client.post(
         "/api/check-ins",
         headers=headers,
@@ -263,8 +279,8 @@ def test_stats_overview_and_excuses(client, auth_headers):
     weekly = client.get(
         "/api/stats/weekly", headers=headers, params={"today": "2026-07-11"}
     ).json()
-    assert weekly[-1]["date"] == "2026-07-11"
-    assert weekly[-1]["missed"] == 1
+    assert weekly[0]["date"] == "2026-07-06"
+    assert weekly[-1]["date"] == "2026-07-12"
     by_date = {d["date"]: d for d in weekly}
     assert by_date["2026-07-10"]["done"] == 1
 
@@ -294,6 +310,7 @@ def test_agent_tools_streak_and_patterns():
             frequency="daily",
             is_active=True
         )
+        habit.created_at = datetime(2026, 7, 10)
         db.add(habit)
         db.flush()
         

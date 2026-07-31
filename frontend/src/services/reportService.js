@@ -23,9 +23,9 @@ export const generateWeeklyReport = async (startDate, endDate) => {
  * 409'da mevcut olanı listeden alır). Rapor üretilemezse null döner —
  * sayfa kural-tabanlı yerel değerlendirmesine geri düşer.
  */
-export const getOrGenerateLatestReport = async () => {
+export const getOrGenerateLatestReport = async (startDate, endDate) => {
   try {
-    return await generateWeeklyReport();
+    return await generateWeeklyReport(startDate, endDate);
   } catch (error) {
     if (error.response?.status === 409) {
       const reports = await getReports();

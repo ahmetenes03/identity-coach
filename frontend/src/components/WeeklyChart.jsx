@@ -9,43 +9,22 @@ import {
   YAxis,
 } from "recharts";
 
-const DAY_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
-  weekday: "short",
-});
+const formatDate = (value) =>
+  new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${value}T00:00:00`));
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("tr-TR", {
-  day: "numeric",
-  month: "short",
-});
+function WeeklyChart({ data }) {
+  const habits = data?.habits ?? [];
+  const days = data?.days ?? [];
 
-function WeeklyChart({ days = [] }) {
-  const chartData = days.map((day) => {
-    const date = new Date(`${day.date}T00:00:00`);
-
-    return {
-      ...day,
-      dayLabel: DAY_FORMATTER.format(date),
-      dateLabel: DATE_FORMATTER.format(date),
-    };
-  });
-
-  const hasAnyCheckIn = chartData.some(
-    (day) => Number(day.total) > 0
-  );
-
-  if (chartData.length === 0) {
+  if (!habits.length) {
     return (
-      <div className="weekly-chart">
-        <div className="chart-header">
-          <div>
-            <h3>Son 7 Gün</h3>
-
-            <p className="chart-description">
-              Haftalık istatistik verisi henüz bulunmuyor.
-            </p>
-          </div>
-        </div>
-      </div>
+      <p className="chart-empty">
+        Bu hafta takip edilen alışkanlık yok.
+      </p>
     );
   }
 
@@ -53,108 +32,102 @@ function WeeklyChart({ days = [] }) {
     <div className="weekly-chart">
       <div className="chart-header">
         <div>
-          <h3>Son 7 Gün</h3>
+          <h3>Pazartesi–Pazar</h3>
 
           <p className="chart-description">
-            Tamamlanan ve kaçırılan check-in sonuçlarının günlük
-            dağılımı.
+            Yapmadım olarak işaretlenen ve check-in
+            girilmeyen tekrarlar ayrı gösterilir. Bugünkü
+            sonuçlar yalnızca check-in girildiğinde grafiğe
+            eklenir; gelecek günler için veri gösterilmez.
           </p>
         </div>
       </div>
 
-      {!hasAnyCheckIn ? (
-        <p className="chart-empty">
-          Bu hafta henüz check-in yok — ilk kaydını bugün oluştur.
-        </p>
-      ) : (
-        <div
-          className="recharts-chart-container"
-          role="img"
-          aria-label="Son yedi günün tamamlanan ve kaçırılan check-in grafiği"
+      <ResponsiveContainer
+        width="100%"
+        height={340}
+      >
+        <BarChart
+          data={days}
+          margin={{
+            top: 15,
+            right: 10,
+            left: -15,
+            bottom: 10,
+          }}
         >
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart
-              data={chartData}
-              margin={{
-                top: 12,
-                right: 12,
-                left: -18,
-                bottom: 0,
-              }}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-              />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+          />
 
-              <XAxis
-                dataKey="dayLabel"
-                tickLine={false}
-                axisLine={false}
-              />
+          <XAxis
+            dataKey="day"
+            interval={0}
+            tickLine={false}
+            axisLine={false}
+          />
 
-              <YAxis
-                allowDecimals={false}
-                tickLine={false}
-                axisLine={false}
-              />
+          <YAxis
+            allowDecimals={false}
+            tickLine={false}
+            axisLine={false}
+          />
 
-              <Tooltip
-                cursor={{
-                  fill: "rgba(79, 70, 229, 0.06)",
-                }}
-                labelFormatter={(_, payload) =>
-                  payload?.[0]?.payload?.dateLabel ?? ""
-                }
-                formatter={(value, name) => [
-                  value,
-                  name,
-                ]}
-              />
+          <Tooltip
+            labelFormatter={(_, payload) => {
+              const item =
+                payload?.[0]?.payload;
 
-              <Legend />
+              return item
+                ? `${item.day} · ${formatDate(
+                    item.date
+                  )}`
+                : "";
+            }}
+            formatter={(value, name, item) => {
+              const key = item.dataKey;
 
-              <Bar
-                dataKey="done"
-                name="Yapıldı"
-                fill="#4f46e5"
-                radius={[6, 6, 0, 0]}
-                maxBarSize={48}
-              />
+              const habitNames =
+                item.payload?.[
+                  `${key}_habits`
+                ] ?? [];
 
-              <Bar
-                dataKey="missed"
-                name="Kaçırıldı"
-                fill="#f59e0b"
-                radius={[6, 6, 0, 0]}
-                maxBarSize={48}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+              return [
+                habitNames.length
+                  ? `${value} (${habitNames.join(
+                      ", "
+                    )})`
+                  : value,
+                name,
+              ];
+            }}
+          />
 
-      <table className="sr-only">
-        <caption>Son 7 günün check-in sayıları</caption>
+          <Legend />
 
-        <thead>
-          <tr>
-            <th>Tarih</th>
-            <th>Yapıldı</th>
-            <th>Kaçırıldı</th>
-          </tr>
-        </thead>
+          <Bar
+            dataKey="done"
+            name="Yapıldı"
+            fill="#4f46e5"
+            radius={[6, 6, 0, 0]}
+          />
 
-        <tbody>
-          {days.map((day) => (
-            <tr key={day.date}>
-              <td>{day.date}</td>
-              <td>{day.done}</td>
-              <td>{day.missed}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <Bar
+            dataKey="explicit_missed"
+            name="Yapmadım"
+            fill="#f59e0b"
+            radius={[6, 6, 0, 0]}
+          />
+
+          <Bar
+            dataKey="not_checked_in"
+            name="Check-in yapılmadı"
+            fill="#ef4444"
+            radius={[6, 6, 0, 0]}
+          />
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }

@@ -190,6 +190,13 @@
   margin-bottom: 22px;
 }
 
+.chart-card > h2 {
+  margin-bottom: 18px;
+  color: var(--ink-900);
+  font-size: 24px;
+}
+
+
 .chart-header {
   display: flex;
   justify-content: space-between;

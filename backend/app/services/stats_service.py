@@ -1,18 +1,19 @@
-"""Statistics computed on demand from check-ins and failure reflections.
+"""Check-in kayıtlarından anlık istatistikler üretir."""
 
-All queries are user-scoped. Kept read-only and derived (no denormalised
-counters to drift); the strategy pool is small and per-user history is bounded.
-"""
 from __future__ import annotations
 
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.models import CheckIn, FailureReflection, Habit
+from app.models import (
+    CheckIn,
+    FailureReflection,
+    Habit,
+)
 
 
 def calculate_expected_and_done(
@@ -22,84 +23,159 @@ def calculate_expected_and_done(
     today: date | None = None,
 ) -> tuple[int, int]:
     """
-    Calculate (total_expected, total_done) for the given user's habit(s).
+    Toplam beklenen ve tamamlanan tekrar sayısını hesaplar.
 
-    Includes today/current week if a check-in exists (or if it's done for weekly),
-    otherwise calculates up to yesterday/past week.
+    Daily:
+    - Geçmiş günler beklenen tekrar sayılır.
+    - Bugün yalnızca check-in varsa hesaba katılır.
+    - Gelecek günler hesaba katılmaz.
+
+    Weekly:
+    - Başlangıç tarihinden itibaren tamamlanan her
+      7 günlük dönem bir beklenen tekrar sayılır.
+    - Devam eden dönem yalnızca check-in varsa
+      hesaba katılır.
     """
     today = today or date.today()
     yesterday = today - timedelta(days=1)
 
-    # Get habits
-    query = select(models.Habit).where(models.Habit.user_id == user_id)
+    query = select(Habit).where(
+        Habit.user_id == user_id,
+        Habit.is_active.is_(True),
+    )
+
     if habit_id:
-        query = query.where(models.Habit.id == habit_id)
+        query = query.where(
+            Habit.id == habit_id
+        )
+
     habits = list(db.scalars(query))
 
     total_expected = 0
     total_done = 0
 
     for habit in habits:
-        # Get all check-ins for this habit to find start_date and done count
+        habit_start = habit.created_at.date()
+
         check_ins = list(
             db.scalars(
-                select(models.CheckIn).where(models.CheckIn.habit_id == habit.id)
+                select(CheckIn).where(
+                    CheckIn.habit_id == habit.id
+                )
             )
         )
 
-        # Determine start date
-        habit_created_date = habit.created_at.date()
-        check_in_dates = [c.check_date for c in check_ins]
-        start_date = min([habit_created_date] + check_in_dates)
-
         if habit.frequency == "daily":
-            # Check if there is a check-in for today
-            has_today_checkin = any(c.check_date == today for c in check_ins)
-            end_date = today if has_today_checkin else yesterday
+            has_today_check_in = any(
+                check_in.check_date == today
+                for check_in in check_ins
+            )
 
-            # If start_date is in the future relative to end_date, we skip this habit
-            if start_date > end_date:
+            effective_end = (
+                today
+                if has_today_check_in
+                else yesterday
+            )
+
+            if habit_start > effective_end:
                 continue
 
-            # Expected days: from start_date to end_date
-            expected = (end_date - start_date).days + 1
-            # Done check-ins in the range [start_date, end_date]
+            expected = (
+                effective_end - habit_start
+            ).days + 1
+
             done = sum(
-                1 for c in check_ins
-                if c.status == "done" and start_date <= c.check_date <= end_date
+                1
+                for check_in in check_ins
+                if (
+                    check_in.status == "done"
+                    and habit_start
+                    <= check_in.check_date
+                    <= effective_end
+                )
             )
+
             total_expected += expected
             total_done += done
 
         elif habit.frequency == "weekly":
-            # Expected weeks: past weekly periods
-            days_diff = (today - start_date).days
-            expected = days_diff // 7
+            days_since_start = (
+                today - habit_start
+            ).days
 
+            if days_since_start < 0:
+                continue
+
+            completed_cycle_count = (
+                days_since_start // 7
+            )
+
+            expected = completed_cycle_count
             done = 0
-            for i in range(expected):
-                period_start = start_date + timedelta(days=i * 7)
-                period_end = period_start + timedelta(days=6)
 
-                # Check if there is at least one 'done' check-in in this period
-                if any(
-                    c.status == "done" and period_start <= c.check_date <= period_end
-                    for c in check_ins
-                ):
+            for cycle_index in range(
+                completed_cycle_count
+            ):
+                cycle_start = (
+                    habit_start
+                    + timedelta(
+                        days=cycle_index * 7
+                    )
+                )
+
+                cycle_end = (
+                    cycle_start
+                    + timedelta(days=6)
+                )
+
+                has_done_check_in = any(
+                    check_in.status == "done"
+                    and cycle_start
+                    <= check_in.check_date
+                    <= cycle_end
+                    for check_in in check_ins
+                )
+
+                if has_done_check_in:
                     done += 1
 
-            # Check ongoing week (current week)
-            current_week_start = start_date + timedelta(days=expected * 7)
-            current_week_end = current_week_start + timedelta(days=6)
-            
-            # If the user has already done the habit in the current ongoing week,
-            # count it as expected and completed!
-            if any(
-                c.status == "done" and current_week_start <= c.check_date <= current_week_end
-                for c in check_ins
-            ):
+            current_cycle_start = (
+                habit_start
+                + timedelta(
+                    days=(
+                        completed_cycle_count
+                        * 7
+                    )
+                )
+            )
+
+            current_cycle_end = (
+                current_cycle_start
+                + timedelta(days=6)
+            )
+
+            current_cycle_check_ins = [
+                check_in
+                for check_in in check_ins
+                if (
+                    current_cycle_start
+                    <= check_in.check_date
+                    <= min(
+                        current_cycle_end,
+                        today,
+                    )
+                )
+            ]
+
+            if current_cycle_check_ins:
                 expected += 1
-                done += 1
+
+                if any(
+                    check_in.status == "done"
+                    for check_in
+                    in current_cycle_check_ins
+                ):
+                    done += 1
 
             total_expected += expected
             total_done += done
@@ -114,186 +190,823 @@ def calculate_success_rate_for_range(
     end_date: date,
 ) -> float:
     """
-    Calculate the success rate (done check-ins / expected check-ins) for a specific user and date range.
+    Belirtilen tarih aralığındaki başarı oranını hesaplar.
+
+    Formül:
+    tamamlanan beklenen tekrar /
+    toplam beklenen tekrar
     """
     if start_date > end_date:
         return 0.0
 
-    # Get habits
-    habits = list(db.scalars(select(models.Habit).where(models.Habit.user_id == user_id)))
+    today = date.today()
+
+    habits = list(
+        db.scalars(
+            select(Habit).where(
+                Habit.user_id == user_id,
+                Habit.is_active.is_(True),
+            )
+        )
+    )
 
     total_expected = 0
     total_done = 0
 
     for habit in habits:
-        # Get check-ins in the range
-        check_ins = list(db.scalars(
-            select(models.CheckIn).where(
-                models.CheckIn.habit_id == habit.id,
-                models.CheckIn.check_date >= start_date,
-                models.CheckIn.check_date <= end_date
-            )
-        ))
+        habit_start = habit.created_at.date()
 
-        habit_created_date = habit.created_at.date()
+        if habit_start > end_date:
+            continue
+
+        check_ins = list(
+            db.scalars(
+                select(CheckIn).where(
+                    CheckIn.habit_id == habit.id,
+                    CheckIn.check_date
+                    >= start_date,
+                    CheckIn.check_date
+                    <= min(end_date, today),
+                )
+            )
+        )
 
         if habit.frequency == "daily":
-            eff_start = max(habit_created_date, start_date)
-            if eff_start > end_date:
+            effective_start = max(
+                habit_start,
+                start_date,
+            )
+
+            effective_end = min(
+                end_date,
+                today,
+            )
+
+            if effective_end == today:
+                has_today_check_in = any(
+                    check_in.check_date == today
+                    for check_in in check_ins
+                )
+
+                if not has_today_check_in:
+                    effective_end = (
+                        today
+                        - timedelta(days=1)
+                    )
+
+            if effective_start > effective_end:
                 continue
 
-            today = date.today()
-            if end_date >= today:
-                has_today_checkin = any(c.check_date == today for c in check_ins)
-                eff_end = today if has_today_checkin else (today - timedelta(days=1))
-                eff_end = min(eff_end, end_date)
-            else:
-                eff_end = end_date
+            expected = (
+                effective_end
+                - effective_start
+            ).days + 1
 
-            if eff_start <= eff_end:
-                expected = (eff_end - eff_start).days + 1
-                done = sum(1 for c in check_ins if c.status == "done" and eff_start <= c.check_date <= eff_end)
-                total_expected += expected
-                total_done += done
+            done = sum(
+                1
+                for check_in in check_ins
+                if (
+                    check_in.status == "done"
+                    and effective_start
+                    <= check_in.check_date
+                    <= effective_end
+                )
+            )
+
+            total_expected += expected
+            total_done += done
 
         elif habit.frequency == "weekly":
-            cycle_idx = 0
+            cycle_index = 0
+
             while True:
-                cycle_start = habit_created_date + timedelta(days=cycle_idx * 7)
-                cycle_end = cycle_start + timedelta(days=6)
+                cycle_start = (
+                    habit_start
+                    + timedelta(
+                        days=cycle_index * 7
+                    )
+                )
+
+                cycle_end = (
+                    cycle_start
+                    + timedelta(days=6)
+                )
 
                 if cycle_start > end_date:
                     break
 
-                overlap_start = max(cycle_start, start_date)
-                overlap_end = min(cycle_end, end_date)
+                overlaps_range = (
+                    max(cycle_start, start_date)
+                    <= min(
+                        cycle_end,
+                        end_date,
+                        today,
+                    )
+                )
 
-                if overlap_start <= overlap_end:
-                    today = date.today()
-                    is_expected = False
-                    if cycle_end < today:
-                        is_expected = True
-                    elif cycle_start <= today <= cycle_end:
-                        all_cycle_check_ins = list(db.scalars(
-                            select(models.CheckIn).where(
-                                models.CheckIn.habit_id == habit.id,
-                                models.CheckIn.check_date >= cycle_start,
-                                models.CheckIn.check_date <= cycle_end
+                if overlaps_range:
+                    cycle_check_ins = [
+                        check_in
+                        for check_in in check_ins
+                        if (
+                            cycle_start
+                            <= check_in.check_date
+                            <= min(
+                                cycle_end,
+                                today,
                             )
-                        ))
-                        if any(c.status == "done" for c in all_cycle_check_ins):
-                            is_expected = True
+                        )
+                    ]
 
-                    if is_expected:
+                    cycle_is_finished = (
+                        cycle_end < today
+                    )
+
+                    has_check_in = bool(
+                        cycle_check_ins
+                    )
+
+                    if (
+                        cycle_is_finished
+                        or has_check_in
+                    ):
                         total_expected += 1
-                        if any(c.status == "done" and cycle_start <= c.check_date <= cycle_end for c in check_ins):
+
+                        if any(
+                            check_in.status == "done"
+                            for check_in
+                            in cycle_check_ins
+                        ):
                             total_done += 1
 
-                cycle_idx += 1
+                cycle_index += 1
 
-    return round(total_done / total_expected, 2) if total_expected > 0 else 0.0
+    if total_expected == 0:
+        return 0.0
 
-
-def get_most_missed_days(db: Session, user_id: str) -> list[dict[str, Any]]:
-    """
-    Calculate the day of the week when check-ins are most frequently missed.
-    Returns sorted list of days and counts, e.g., [{"day": "Pazartesi", "count": 2}]
-    """
-    DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
-
-    check_ins = list(db.scalars(
-        select(models.CheckIn).where(
-            models.CheckIn.user_id == user_id,
-            models.CheckIn.status == "missed"
-        )
-    ))
-
-    counts = [0] * 7
-    for c in check_ins:
-        counts[c.check_date.weekday()] += 1
-
-    result = [
-        {"day": DAYS[i], "count": counts[i]}
-        for i in range(7)
-        if counts[i] > 0
-    ]
-    result.sort(key=lambda x: (-x["count"], DAYS.index(x["day"])))
-    return result
+    return round(
+        total_done / total_expected,
+        2,
+    )
 
 
-def get_user_stats(db: Session, user_id: str, today: date | None = None) -> dict[str, Any]:
-    today = today or date.today()
-    total_expected, total_done = calculate_expected_and_done(db, user_id, today=today)
-
-    habit_count = db.scalar(
-        select(func.count(models.Habit.id)).where(models.Habit.user_id == user_id)
-    ) or 0
-    active_habit_count = db.scalar(
-        select(func.count(models.Habit.id)).where(
-            models.Habit.user_id == user_id, models.Habit.is_active.is_(True)
-        )
-    ) or 0
-
-    start_of_week = today - timedelta(days=6)
-    weekly_completion_rate = calculate_success_rate_for_range(db, user_id, start_of_week, today)
-
-    return {
-        "total_check_ins": total_expected,
-        "done_count": total_done,
-        "missed_count": total_expected - total_done,
-        "completion_rate": round(total_done / total_expected, 2) if total_expected > 0 else 0.0,
-        "weekly_completion_rate": weekly_completion_rate,
-        "habit_count": habit_count,
-        "active_habit_count": active_habit_count,
-    }
-
-
-def get_weekly_stats(
-    db: Session, user_id: str, days: int = 7, today: date | None = None
+def get_most_missed_days(
+    db: Session,
+    user_id: str,
 ) -> list[dict[str, Any]]:
-    # ``today`` gelmezse sunucu tarihi kullanılır; frontend kendi yerel tarihini
-    # gönderir ki kullanıcı sunucudan ileri bir dilimdeyken bugünkü check-in
-    # pencere dışında kalmasın.
-    today = today or date.today()
-    start = today - timedelta(days=days - 1)
+    """
+    Kullanıcının özellikle Yapmadım seçtiği
+    check-in kayıtlarını günlere göre sayar.
+    """
+    day_names = [
+        "Pazartesi",
+        "Salı",
+        "Çarşamba",
+        "Perşembe",
+        "Cuma",
+        "Cumartesi",
+        "Pazar",
+    ]
 
     check_ins = list(
         db.scalars(
             select(CheckIn).where(
                 CheckIn.user_id == user_id,
-                CheckIn.check_date >= start,
-                CheckIn.check_date <= today,
+                CheckIn.status == "missed",
             )
         )
     )
-    by_date: dict[date, dict[str, int]] = {
-        start + timedelta(days=i): {"done": 0, "missed": 0} for i in range(days)
-    }
+
+    counts = [0] * 7
+
     for check_in in check_ins:
-        bucket = by_date.get(check_in.check_date)
-        if bucket is None:
-            continue
-        if check_in.status == "done":
-            bucket["done"] += 1
-        else:
-            bucket["missed"] += 1
+        counts[
+            check_in.check_date.weekday()
+        ] += 1
+
+    result = [
+        {
+            "day": day_names[index],
+            "count": counts[index],
+        }
+        for index in range(7)
+        if counts[index] > 0
+    ]
+
+    result.sort(
+        key=lambda item: (
+            -item["count"],
+            day_names.index(item["day"]),
+        )
+    )
+
+    return result
+
+
+def get_user_stats(
+    db: Session,
+    user_id: str,
+    today: date | None = None,
+) -> dict[str, Any]:
+    """
+    Dashboard kartlarını raporla aynı haftalık
+    hesaplama kaynağından oluşturur.
+    """
+    today = today or date.today()
+
+    weekly_data = get_current_week_by_habit(
+        db=db,
+        user_id=user_id,
+        today=today,
+    )
+
+    totals = weekly_data["totals"]
+
+    habit_count = (
+        db.scalar(
+            select(
+                func.count(Habit.id)
+            ).where(
+                Habit.user_id == user_id
+            )
+        )
+        or 0
+    )
+
+    active_habit_count = (
+        db.scalar(
+            select(
+                func.count(Habit.id)
+            ).where(
+                Habit.user_id == user_id,
+                Habit.is_active.is_(True),
+            )
+        )
+        or 0
+    )
+
+    return {
+        "total_check_ins": totals["expected"],
+        "done_count": totals["done"],
+        "missed_count": (
+            totals["explicit_missed"]
+            + totals["not_checked_in"]
+        ),
+        "completion_rate": (
+            totals["completion_rate"]
+        ),
+        "weekly_completion_rate": (
+            totals["completion_rate"]
+        ),
+        "habit_count": habit_count,
+        "active_habit_count": (
+            active_habit_count
+        ),
+    }
+
+
+def get_weekly_stats(
+    db: Session,
+    user_id: str,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Pazartesi-Pazar haftalık grafik verisini döndürür.
+    """
+    today = today or date.today()
+
+    weekly_data = get_current_week_by_habit(
+        db=db,
+        user_id=user_id,
+        today=today,
+    )
 
     return [
         {
-            "date": day.isoformat(),
-            "done": counts["done"],
-            "missed": counts["missed"],
-            "total": counts["done"] + counts["missed"],
+            "date": day["date"],
+            "done": day["done"],
+            "missed": (
+                day["explicit_missed"]
+                + day["not_checked_in"]
+            ),
+            "total": (
+                day["done"]
+                + day["explicit_missed"]
+                + day["not_checked_in"]
+            ),
         }
-        for day, counts in sorted(by_date.items())
+        for day in weekly_data["days"]
     ]
 
 
-def get_recurring_excuses(db: Session, user_id: str) -> list[dict[str, Any]]:
+def get_current_week_by_habit(
+    db: Session,
+    user_id: str,
+    today: date | None = None,
+    period_start: date | None = None,
+    period_end: date | None = None,
+) -> dict[str, Any]:
+    """
+    Pazartesi-Pazar sonuçlarını alışkanlık bazında döndürür.
+
+    done:
+        Yapıldı.
+
+    explicit_missed:
+        Kullanıcı Yapmadım seçti.
+
+    not_checked_in:
+        Geçmiş beklenen tekrar için check-in girilmedi.
+
+    Gelecek günler boş bırakılır. Bugün yalnızca
+    check-in girilmişse hesaba katılır.
+    """
+    today = today or date.today()
+
+    week_start = (
+        today
+        - timedelta(
+            days=today.weekday()
+        )
+    )
+
+    period_start = (
+        period_start or week_start
+    )
+
+    period_end = (
+        period_end
+        or (
+            period_start
+            + timedelta(days=6)
+        )
+    )
+
+    habits = list(
+        db.scalars(
+            select(Habit).where(
+                Habit.user_id == user_id,
+                Habit.is_active.is_(True),
+            )
+        )
+    )
+
+    day_names = [
+        "Pazartesi",
+        "Salı",
+        "Çarşamba",
+        "Perşembe",
+        "Cuma",
+        "Cumartesi",
+        "Pazar",
+    ]
+
+    calendar_days: list[
+        dict[str, Any]
+    ] = []
+
+    for offset in range(7):
+        current_day = (
+            period_start
+            + timedelta(days=offset)
+        )
+
+        calendar_days.append(
+            {
+                "date": (
+                    current_day.isoformat()
+                ),
+                "day": day_names[offset],
+                "is_today": (
+                    current_day == today
+                ),
+                "is_future": (
+                    current_day > today
+                ),
+                "done": 0,
+                "explicit_missed": 0,
+                "not_checked_in": 0,
+                "expected": 0,
+                "done_habits": [],
+                "explicit_missed_habits": [],
+                "not_checked_in_habits": [],
+            }
+        )
+
+    calendar_by_date = {
+        date.fromisoformat(
+            day["date"]
+        ): day
+        for day in calendar_days
+    }
+
+    habit_rows: list[
+        dict[str, Any]
+    ] = []
+
+    for habit in habits:
+        habit_start = (
+            habit.created_at.date()
+        )
+
+        query_start = period_start
+
+        # Weekly dönemi Pazartesi günü başlamayabilir.
+        # Bu nedenle takvim haftasından önce başlayan
+        # aktif weekly dönemin check-in kayıtları da okunur.
+        if habit.frequency == "weekly":
+            elapsed_days = max(
+                0,
+                (
+                    period_start
+                    - habit_start
+                ).days,
+            )
+
+            cycle_number = (
+                elapsed_days // 7
+            )
+
+            query_start = (
+                habit_start
+                + timedelta(
+                    days=cycle_number * 7
+                )
+            )
+
+            if query_start > period_start:
+                query_start -= timedelta(
+                    days=7
+                )
+
+        check_ins = list(
+            db.scalars(
+                select(CheckIn).where(
+                    CheckIn.habit_id == habit.id,
+                    CheckIn.check_date
+                    >= query_start,
+                    CheckIn.check_date
+                    <= min(
+                        period_end,
+                        today,
+                    ),
+                )
+            )
+        )
+
+        check_ins_by_date = {
+            check_in.check_date: check_in
+            for check_in in check_ins
+        }
+
+        done = 0
+        explicit_missed = 0
+        not_checked_in = 0
+
+        if habit.frequency == "daily":
+            current_day = max(
+                period_start,
+                habit_start,
+            )
+
+            effective_end = min(
+                period_end,
+                today,
+            )
+
+            while current_day <= effective_end:
+                check_in = (
+                    check_ins_by_date.get(
+                        current_day
+                    )
+                )
+
+                # Bugün henüz check-in yapılmadıysa bugünü
+                # başarısız ve beklenen olarak sayma.
+                if (
+                    current_day == today
+                    and check_in is None
+                ):
+                    current_day += timedelta(
+                        days=1
+                    )
+                    continue
+
+                calendar_day = (
+                    calendar_by_date[
+                        current_day
+                    ]
+                )
+
+                calendar_day["expected"] += 1
+
+                if check_in is None:
+                    not_checked_in += 1
+
+                    calendar_day[
+                        "not_checked_in"
+                    ] += 1
+
+                    calendar_day[
+                        "not_checked_in_habits"
+                    ].append(
+                        habit.title
+                    )
+
+                elif check_in.status == "done":
+                    done += 1
+                    calendar_day["done"] += 1
+
+                    calendar_day[
+                        "done_habits"
+                    ].append(
+                        habit.title
+                    )
+
+                else:
+                    explicit_missed += 1
+
+                    calendar_day[
+                        "explicit_missed"
+                    ] += 1
+
+                    calendar_day[
+                        "explicit_missed_habits"
+                    ].append(
+                        habit.title
+                    )
+
+                current_day += timedelta(
+                    days=1
+                )
+
+        elif habit.frequency == "weekly":
+            days_from_start = (
+                period_start
+                - habit_start
+            ).days
+
+            cycle_index = max(
+                0,
+                days_from_start // 7,
+            )
+
+            cycle_start_candidate = (
+                habit_start
+                + timedelta(
+                    days=cycle_index * 7
+                )
+            )
+
+            if (
+                cycle_start_candidate
+                > period_start
+            ):
+                cycle_index = max(
+                    0,
+                    cycle_index - 1,
+                )
+
+            while True:
+                cycle_start = (
+                    habit_start
+                    + timedelta(
+                        days=cycle_index * 7
+                    )
+                )
+
+                cycle_end = (
+                    cycle_start
+                    + timedelta(days=6)
+                )
+
+                if (
+                    cycle_start
+                    > min(period_end, today)
+                ):
+                    break
+
+                cycle_check_ins = [
+                    check_in
+                    for check_in in check_ins
+                    if (
+                        cycle_start
+                        <= check_in.check_date
+                        <= min(
+                            cycle_end,
+                            today,
+                        )
+                    )
+                ]
+
+                done_check_in = next(
+                    (
+                        check_in
+                        for check_in
+                        in cycle_check_ins
+                        if (
+                            check_in.status
+                            == "done"
+                        )
+                    ),
+                    None,
+                )
+
+                missed_check_in = next(
+                    (
+                        check_in
+                        for check_in
+                        in cycle_check_ins
+                        if (
+                            check_in.status
+                            != "done"
+                        )
+                    ),
+                    None,
+                )
+
+                # Tamamlanmış 7 günlük weekly dönem,
+                # dönemin bitiş tarihinde gösterilir.
+                if cycle_end < today:
+                    result_day = cycle_end
+
+                # Devam eden weekly dönem yalnızca check-in
+                # yapılmışsa check-in tarihinde gösterilir.
+                elif (
+                    done_check_in
+                    or missed_check_in
+                ):
+                    selected_check_in = (
+                        done_check_in
+                        or missed_check_in
+                    )
+
+                    result_day = (
+                        selected_check_in.check_date
+                    )
+
+                else:
+                    cycle_index += 1
+                    continue
+
+                if (
+                    period_start
+                    <= result_day
+                    <= period_end
+                ):
+                    calendar_day = (
+                        calendar_by_date[
+                            result_day
+                        ]
+                    )
+
+                    calendar_day[
+                        "expected"
+                    ] += 1
+
+                    if done_check_in:
+                        done += 1
+                        calendar_day["done"] += 1
+
+                        calendar_day[
+                            "done_habits"
+                        ].append(
+                            habit.title
+                        )
+
+                    elif missed_check_in:
+                        explicit_missed += 1
+
+                        calendar_day[
+                            "explicit_missed"
+                        ] += 1
+
+                        calendar_day[
+                            "explicit_missed_habits"
+                        ].append(
+                            habit.title
+                        )
+
+                    else:
+                        not_checked_in += 1
+
+                        calendar_day[
+                            "not_checked_in"
+                        ] += 1
+
+                        calendar_day[
+                            "not_checked_in_habits"
+                        ].append(
+                            habit.title
+                        )
+
+                cycle_index += 1
+
+        expected = (
+            done
+            + explicit_missed
+            + not_checked_in
+        )
+
+        habit_rows.append(
+            {
+                "habit_id": habit.id,
+                "habit_title": habit.title,
+                "frequency": habit.frequency,
+                "start_date": (
+                    habit_start.isoformat()
+                ),
+                "is_new": (
+                    period_start
+                    <= habit_start
+                    <= period_end
+                ),
+                "done": done,
+                "explicit_missed": (
+                    explicit_missed
+                ),
+                "not_checked_in": (
+                    not_checked_in
+                ),
+                "expected": expected,
+            }
+        )
+
+    totals = {
+        "done": sum(
+            row["done"]
+            for row in habit_rows
+        ),
+        "explicit_missed": sum(
+            row["explicit_missed"]
+            for row in habit_rows
+        ),
+        "not_checked_in": sum(
+            row["not_checked_in"]
+            for row in habit_rows
+        ),
+        "expected": sum(
+            row["expected"]
+            for row in habit_rows
+        ),
+    }
+
+    totals["completion_rate"] = (
+        round(
+            totals["done"]
+            / totals["expected"],
+            2,
+        )
+        if totals["expected"]
+        else 0.0
+    )
+
+    return {
+        "start_date": (
+            period_start.isoformat()
+        ),
+        "end_date": (
+            period_end.isoformat()
+        ),
+        "habits": habit_rows,
+        "days": calendar_days,
+        "totals": totals,
+    }
+
+
+def get_recurring_excuses(
+    db: Session,
+    user_id: str,
+) -> list[dict[str, Any]]:
+    """
+    Kullanıcının zorlanma nedenlerini kategorilere
+    göre sayar.
+    """
     rows = db.execute(
-        select(FailureReflection.category, func.count(FailureReflection.id))
-        .where(FailureReflection.user_id == user_id)
-        .group_by(FailureReflection.category)
-        .order_by(func.count(FailureReflection.id).desc())
+        select(
+            FailureReflection.category,
+            func.count(
+                FailureReflection.id
+            ),
+        )
+        .where(
+            FailureReflection.user_id
+            == user_id
+        )
+        .group_by(
+            FailureReflection.category
+        )
+        .order_by(
+            func.count(
+                FailureReflection.id
+            ).desc()
+        )
     ).all()
-    return [{"category": category, "count": count} for category, count in rows]
+
+    return [
+        {
+            "category": category,
+            "count": count,
+        }
+        for category, count in rows
+    ]

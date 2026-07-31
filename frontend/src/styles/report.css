@@ -26,7 +26,7 @@
   padding: 12px 18px;
   font-size: 15px;
   font-weight: 600;
-  transition: .2s;
+  transition: 0.2s;
 }
 
 .report-back-button {
@@ -54,7 +54,7 @@
   background: white;
   border-radius: 18px;
   padding: 40px;
-  box-shadow: 0 10px 35px rgba(0,0,0,.08);
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
 }
 
 .report-header {
@@ -93,7 +93,8 @@
 
 .report-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+  grid-template-columns:
+    repeat(auto-fit, minmax(220px, 1fr));
   gap: 18px;
   margin-bottom: 32px;
 }
@@ -149,6 +150,35 @@
   margin-bottom: 18px;
 }
 
+.weekly-chart {
+  width: 100%;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.chart-header h3 {
+  margin-bottom: 6px;
+}
+
+.chart-description {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.chart-empty {
+  padding: 36px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  color: #64748b;
+  text-align: center;
+}
+
 .report-table-wrapper {
   overflow-x: auto;
 }
@@ -162,6 +192,7 @@
   background: #eef2ff;
   padding: 14px;
   text-align: left;
+  white-space: nowrap;
 }
 
 .report-table td {
@@ -171,6 +202,17 @@
 
 .report-table tr:hover {
   background: #fafafa;
+}
+
+.report-new-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .report-evaluation {
@@ -196,56 +238,10 @@
   padding: 40px;
 }
 
-@media (max-width:768px){
-
-  .report-page{
-    padding:16px;
-  }
-
-  .report-sheet{
-    padding:24px;
-  }
-
-  .report-header{
-    flex-direction:column;
-  }
-
-  .report-toolbar{
-    flex-direction:column;
-    align-items:stretch;
-  }
-
-  .report-back-button,
-  .report-print-button{
-    justify-content:center;
-  }
-}
-
-@media print{
-
-  body{
-    background:white;
-  }
-
-  .no-print{
-    display:none;
-  }
-
-  .report-page{
-    padding:0;
-    background:white;
-  }
-
-  .report-sheet{
-    box-shadow:none;
-    border-radius:0;
-    padding:0;
-  }
-}
-/* --- AI Koç Değerlendirmesi (haftalık /api/reports) --------------------- */
 .report-ai-evaluation {
   border: 1px solid #c7d9f2;
-  background: linear-gradient(135deg, #f2f7ff, #eef4ff);
+  background:
+    linear-gradient(135deg, #f2f7ff, #eef4ff);
 }
 
 .report-ai-heading {
@@ -286,4 +282,49 @@
   color: #1257c4;
   font-size: 12.5px;
   font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .report-page {
+    padding: 16px;
+  }
+
+  .report-sheet {
+    padding: 24px;
+  }
+
+  .report-header {
+    flex-direction: column;
+  }
+
+  .report-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .report-back-button,
+  .report-print-button {
+    justify-content: center;
+  }
+}
+
+@media print {
+  body {
+    background: white;
+  }
+
+  .no-print {
+    display: none;
+  }
+
+  .report-page {
+    padding: 0;
+    background: white;
+  }
+
+  .report-sheet {
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
 }

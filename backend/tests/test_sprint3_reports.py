@@ -73,7 +73,8 @@ def test_weekly_reports_flow(client, auth_headers):
     assert report["end_date"] == "2026-07-12"
     assert report["total_habits"] == 1
     assert report["done_count"] == 3
-    assert report["missed_count"] == 2
+    # 2 explicit "missed" + 2 past days without a check-in.
+    assert report["missed_count"] == 4
     # Completion rate: 3 done / 7 expected = 0.43
     assert report["completion_rate"] == 0.43
     assert report["ai_evaluation"] is not None
@@ -85,10 +86,11 @@ def test_weekly_reports_flow(client, auth_headers):
     assert len(reports) == 1
     assert reports[0]["id"] == report["id"]
 
-    # 5. Generating duplicate should fail with 409 conflict
+    # 5. An unchanged report is returned from cache instead of calling the LLM again.
     dup_resp = client.post(
         "/api/reports/generate",
         headers=headers,
         json={"start_date": "2026-07-06", "end_date": "2026-07-12"},
     )
-    assert dup_resp.status_code == 409
+    assert dup_resp.status_code == 201
+    assert dup_resp.json()["id"] == report["id"]

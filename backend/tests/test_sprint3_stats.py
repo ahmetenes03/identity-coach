@@ -49,16 +49,17 @@ def test_stats_overview_weekly_completion_rate(client, auth_headers):
     assert overview["weekly_completion_rate"] == 0.5
 
 
-def test_weekly_stats_days_parameter(client, auth_headers):
+def test_weekly_stats_is_always_seven_days(client, auth_headers):
     headers = auth_headers()
 
     # Get weekly stats with default days (7)
     weekly_7 = client.get("/api/stats/weekly", headers=headers).json()
     assert len(weekly_7) == 7
 
-    # Get weekly stats with 30 days
+    # The public contract is weekly: unsupported query params cannot turn it
+    # into a 30-day endpoint.
     weekly_30 = client.get("/api/stats/weekly", headers=headers, params={"days": 30}).json()
-    assert len(weekly_30) == 30
+    assert len(weekly_30) == 7
 
 
 def test_most_missed_days(client, auth_headers):
@@ -77,6 +78,12 @@ def test_most_missed_days(client, auth_headers):
     )
     assert habit_resp.status_code == 201
     habit_id = habit_resp.json()["id"]
+
+    db = SessionLocal()
+    db_habit = db.query(models.Habit).filter(models.Habit.id == habit_id).first()
+    db_habit.created_at = datetime(2026, 7, 1)
+    db.commit()
+    db.close()
 
     # Find the day of week of a specific date
     # Let's say 2026-07-06 is a Monday. We will post two missed check-ins on Mondays.
