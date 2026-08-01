@@ -47,6 +47,31 @@ def get_current_streak(db: Session, user_id: str, habit_id: str) -> int:
     return streak
 
 
+def get_current_miss_streak(db: Session, user_id: str, habit_id: str) -> int:
+    """Ardışık 'missed' gün sayısı (en son check-in'den geriye).
+
+    "10 gündür hiç yapamıyorsun" sinyali: koç bunu görünce hedefi
+    küçültmeyi öncelikli önerir. Ardışıklık tarih bitişikliğiyle ölçülür.
+    """
+    rows = db.execute(
+        select(CheckIn.check_date, CheckIn.status)
+        .where(CheckIn.user_id == user_id, CheckIn.habit_id == habit_id)
+        .order_by(CheckIn.check_date.desc())
+        .limit(_STREAK_WINDOW)
+    ).all()
+
+    streak = 0
+    expected_date = None
+    for row in rows:
+        if row.status != "missed":
+            break
+        if expected_date is not None and row.check_date != expected_date:
+            break
+        streak += 1
+        expected_date = row.check_date - timedelta(days=1)
+    return streak
+
+
 def get_user_failure_patterns(
     db: Session, user_id: str, habit_id: str | None = None, today: date | None = None
 ) -> dict[str, Any]:

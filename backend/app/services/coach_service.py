@@ -17,10 +17,11 @@ from app.agents import (
     get_current_streak,
     get_user_failure_patterns,
 )
+from app.agents.tools import get_current_miss_streak
 from app.config import get_settings
 from app.llm.prompt_format import CATEGORY_LABELS_TR
 from app.llm.providers.offline import OfflineLLM
-from app.models import CoachInteraction, FailureReflection, Habit, User
+from app.models import CheckIn, CoachInteraction, FailureReflection, Habit, User
 from app.rag.retriever import Retriever
 
 logger = logging.getLogger("identity_coach.coach")
@@ -70,7 +71,15 @@ async def process_reflection(
 
     # 3. Tool context.
     streak = get_current_streak(db, user.id, habit.id)
+    miss_streak = get_current_miss_streak(db, user.id, habit.id)
     patterns = get_user_failure_patterns(db, user.id, habit.id)
+
+    # Günün ruh hâli: bağlı check-in'den okunur (router ownership'i doğruladı).
+    mood_score = None
+    if check_in_id:
+        linked_check_in = db.get(CheckIn, check_in_id)
+        if linked_check_in is not None:
+            mood_score = linked_check_in.mood_score
 
     # 4. Generate the coaching message; degrade to offline on any LLM error so
     #    the endpoint never fails because of an external provider.
@@ -82,6 +91,8 @@ async def process_reflection(
         top_pattern=patterns.get("top_category"),
         strategies=strategies,
         reason_text=reason_text,
+        mood_score=mood_score,
+        miss_streak=miss_streak,
         temperature=settings.llm_temperature,
     )
     agent = CoachAgent()
