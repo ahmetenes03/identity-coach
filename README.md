@@ -28,7 +28,7 @@ Identity Coach, kullanıcıların yalnızca alışkanlıklarını takip etmeleri
 
 Kullanıcıların günlük alışkanlıklarını takip eder, hedeflerine ulaşamadıkları durumlarda nedenlerini analiz eder ve davranış bilimi temelli kişiselleştirilmiş öneriler sunarak alışkanlıklarını kalıcı hâle getirmelerine yardımcı olur.
 
-[🔗 **Youtube Video Linki**](link)
+[🔗 **Youtube Video Linki**](https://www.youtube.com/watch?v=7oFqk-lD1Rc)
 
 ---
 
@@ -410,7 +410,7 @@ Sprint sonunda aşağıdaki modüller geliştirilmiş ve iyileştirilmiştir.
 
 📷 **Sprint sonunda geliştirilen ekranlara ait görseller aşağıda yer almaktadır.**
 
-| Dashboard | Haftalık Grafik |
+| Dashboard | Dashboard |
 |-----------|-----------------|
 | <img src="docs/sprint3/product/product-01.png" width="420" alt="Sprint 3 dashboard ekranı"> | <img src="docs/sprint3/product/product-02.png" width="420" alt="Haftalık alışkanlık grafiği"> |
 
