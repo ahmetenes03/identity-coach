@@ -28,7 +28,7 @@ Kullanıcının takip etmek istediği kimlik temelli alışkanlıkların yöneti
 *   ### `POST /api/habits`
     *   **Ne Yapar?** Yeni bir alışkanlık oluşturur.
     *   **Parametreler (JSON):** `title`, `goal_text`, `frequency`, `preferred_time`, `identity_text`.
-    *   **İş Kuralı:** Bir kullanıcı aynı anda **en fazla 3 aktif** alışkanlık takip edebilir.
+    *   **İş Kuralı:** Alışkanlık sayısında sınır yoktur; kullanıcı istediği kadar alışkanlık oluşturabilir.
 
 *   ### `PATCH /api/habits/{habit_id}`
     *   **Ne Yapar?** Belirtilen alışkanlığı günceller (başlık, sıklık, aktiflik durumu vb.).

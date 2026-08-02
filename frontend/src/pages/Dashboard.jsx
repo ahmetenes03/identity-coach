@@ -468,10 +468,6 @@ function Dashboard() {
                 ? overview
                     .active_habit_count
                 : "–"}
-
-              <span className="stat-sub">
-                / 3
-              </span>
             </h3>
 
             <p>Aktif Alışkanlık</p>
