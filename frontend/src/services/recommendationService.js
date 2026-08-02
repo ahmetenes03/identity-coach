@@ -12,26 +12,79 @@ const REASON_LABELS = {
 };
 
 // "done" durumunda koç akışı çalışmaz (koç başarısızlık içindir); başarıyı
-// pekiştiren sabit bir olumlu kart gösterilir.
-const buildDoneRecommendation = (habit) => ({
-  category_label: "Başarı",
-  title: "Başarını pekiştir",
-  summary:
-    "Bugün işe yarayan koşulları fark ederek aynı davranışı yarın da tekrarlama ihtimalini artırabilirsin.",
-  strategyName: "Olumlu Pekiştirme",
-  source: "Davranış Bilimi",
-  steps: [
-    "Bugün alışkanlığı tamamlamanı kolaylaştıran koşulu belirle.",
-    "Yarın aynı zamanı veya ortamı yeniden oluşturmaya çalış.",
-    "Tamamladığın davranışı küçük bir şekilde kutla.",
-  ],
-  example:
-    "Sabah erken başladığın için başarılı olduysan yarın da aynı saatte başlamayı planla.",
-  identityMessage:
-    "Her tamamlanan tekrar, olmak istediğin kişi lehine verilen yeni bir oydur.",
-  identityText: habit?.identity_text || "",
-  habitTitle: habit?.title || "Alışkanlığın",
-});
+// pekiştiren, GÜNÜN RUH HÂLİNE göre değişen bir olumlu kart gösterilir.
+const DONE_VARIANTS = {
+  // Düşük mood (≤4): "buna rağmen yaptın" — öz-şefkat vurgusu.
+  low: {
+    category_label: "Güçlü Duruş",
+    title: "Zor bir günde bile yaptın",
+    summary:
+      "Ruh hâlin düşükken bile alışkanlığını tamamladın — bu, motivasyona değil kimliğine dayandığının en güçlü kanıtı.",
+    strategyName: "Öz-Şefkat + Kimlik",
+    source: "Kristin Neff - Self-Compassion",
+    steps: [
+      "Bugün kendine nazik davran; zor bir günde yaptığını takdir et.",
+      "Bu tamamlamayı 'kanıt defterine' yaz: kötü günde bile yapabiliyorsun.",
+      "Yarın için beklentiyi yüksek tutma; küçük bir tekrar yeterli.",
+    ],
+    example:
+      "Bugün 3/10 hissedip yine de yaptıysan, yarın 'sadece başla' demen yeterli.",
+    identityMessage:
+      "Kimlik, iyi günlerde değil zor günlerde verilen oylarla inşa edilir — bugün öyle bir oy verdin.",
+  },
+  // Orta mood (5-7): standart pekiştirme.
+  mid: {
+    category_label: "Başarı",
+    title: "Başarını pekiştir",
+    summary:
+      "Bugün işe yarayan koşulları fark ederek aynı davranışı yarın da tekrarlama ihtimalini artırabilirsin.",
+    strategyName: "Olumlu Pekiştirme",
+    source: "Davranış Bilimi",
+    steps: [
+      "Bugün alışkanlığı tamamlamanı kolaylaştıran koşulu belirle.",
+      "Yarın aynı zamanı veya ortamı yeniden oluşturmaya çalış.",
+      "Tamamladığın davranışı küçük bir şekilde kutla.",
+    ],
+    example:
+      "Sabah erken başladığın için başarılı olduysan yarın da aynı saatte başlamayı planla.",
+    identityMessage:
+      "Her tamamlanan tekrar, olmak istediğin kişi lehine verilen yeni bir oydur.",
+  },
+  // Yüksek mood (≥8): momentum — sistemi sabitle.
+  high: {
+    category_label: "Momentum",
+    title: "Harika gündesin — sistemi kilitle",
+    summary:
+      "Bugün hem yaptın hem de kendini harika hissettin. Bu enerjiyi anı kutlamakla bırakma; işe yarayan düzeni kalıcı sisteme çevir.",
+    strategyName: "Alışkanlık İstifleme",
+    source: "James Clear - Atomic Habits",
+    steps: [
+      "Bugün seni başarıya taşıyan sıralamayı (ne zaman, nereden sonra) not et.",
+      "Bu sıralamayı sabit bir tetikleyiciye bağla: 'X'ten hemen sonra Y'.",
+      "Enerjin yüksekken yarının hazırlığını şimdi yap (kıyafet, kitap, ortam).",
+    ],
+    example:
+      "Kahveden sonra okumak iyi geldiyse, 'kahve biter bitmez kitap' kuralını sabitle.",
+    identityMessage:
+      "İyi günlerin görevi, kötü günlerin sistemini kurmaktır — momentum tam bunun için var.",
+  },
+};
+
+const buildDoneRecommendation = (habit, moodScore) => {
+  const mood = Number(moodScore);
+  const variant =
+    Number.isFinite(mood) && mood <= 4
+      ? DONE_VARIANTS.low
+      : Number.isFinite(mood) && mood >= 8
+        ? DONE_VARIANTS.high
+        : DONE_VARIANTS.mid;
+
+  return {
+    ...variant,
+    identityText: habit?.identity_text || "",
+    habitTitle: habit?.title || "Alışkanlığın",
+  };
+};
 
 /**
  * Check-in sonrası öneriyi getirir.
@@ -44,9 +97,10 @@ export const getRecommendation = async ({
   reasonDetail,
   habit,
   checkInId,
+  moodScore,
 }) => {
   if (status === "done") {
-    return buildDoneRecommendation(habit);
+    return buildDoneRecommendation(habit, moodScore);
   }
 
   const label = REASON_LABELS[failureReason] || "Belirtilmemiş bir neden";
