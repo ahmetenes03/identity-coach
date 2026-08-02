@@ -13,7 +13,6 @@
 | Ahmet Enes Selek| Product Owner |
 | Aybüke Yıldız   | Scrum Master |
 | Elif Ep         | Developer |
-| Aren Keşiş      | Developer |
 
 ---
 
@@ -194,7 +193,7 @@ Sprint sonunda uygulamanın temel kullanıcı akışı tamamlanmış ve aşağı
 
 ## Sprint Review
 
-Sprint 1 hedefleri başarıyla tamamlanmıştır. Kullanıcı yönetimi ve alışkanlık yönetimine ait temel kullanıcı hikâyeleri geliştirilmiş, günlük Check-in altyapısı oluşturulmuş ve ürünün ilk çalışabilir sürümü ortaya çıkarılmıştır. Sprint sonunda gerçekleştirilen değerlendirme toplantısında elde edilen çıktılar gözden geçirilmiş ve Sprint 2 kapsamında geliştirilecek yapay zekâ destekli koçluk özellikleri için önceliklendirme yapılmıştır.
+Sprint 1 hedefleri başarıyla tamamlanmıştır. Kullanıcı yönetimi ve alışkanlık yönetimine ait temel kullanıcı hikâyeleri geliştirilmiş, günlük Check-in altyapısı oluşturularak ürünün ilk çalışabilir sürümü ortaya çıkarılmıştır. Ürünün hedeflenen Sprint 1 kapsamını başarıyla karşıladığı doğrulanmıştır. Ayrıca ürünün mevcut durumu değerlendirilmiş; Sprint 2 kapsamında geliştirilecek yapay zekâ destekli koçluk özellikleri için önceliklendirme yapılmıştır.
 
 ---
 
@@ -209,9 +208,9 @@ Sprint 1 hedefleri başarıyla tamamlanmıştır. Kullanıcı yönetimi ve alı�
 
 ### 🔄 Geliştirilebilecek Noktalar
 
-- Story Point tahminlerinin doğruluğunu artırmak amacıyla sprint sonunda harcanan efor yeniden değerlendirilecektir.
-- Kod inceleme ve test süreçleri Sprint 2'de daha erken aşamalarda gerçekleştirilecektir.
-- Sprint boyunca oluşturulan teknik dokümantasyonun daha kapsamlı tutulması hedeflenmektedir.
+- Story Point tahminlerinin doğruluğunu artırmak amacıyla sprint sonunda harcanan efor yeniden değerlendirilebilir.
+- Kod inceleme ve test süreçleri Sprint 2'de daha erken aşamalarda gerçekleştirilebilir.
+- Teknik dokümantasyon geliştirme süreciyle eş zamanlı ve daha kapsamlı şekilde hazırlanabilir.
 - Proje yönetim platformunun dış paylaşıma uygunluğu değerlendirilmiş olup, sonraki sprintlerde Product Backlog ve sprint dokümantasyonunun herkes tarafından erişilebilecek platformlar üzerinden paylaşılması planlanmaktadır.
 
 
@@ -313,7 +312,7 @@ Sprint sonunda uygulamaya aşağıdaki modüller eklenmiştir.
 
 ## Sprint Review
 
-Sprint 2 hedefleri başarıyla tamamlanmıştır. Açılış (Landing) sayfası geliştirilerek uygulamanın ilk kullanıcı deneyimi iyileştirilmiş, yapay zekâ destekli koçluk altyapısı oluşturulmuş ve kullanıcıların başarısızlık nedenlerini analiz ederek kişiselleştirilmiş öneriler sunan sistem uygulamaya entegre edilmiştir. Ayrıca davranış bilimi temelli bilgi havuzu hazırlanmış ve RAG destekli öneri mekanizması başarıyla geliştirilmiştir. Sprint sonunda gerçekleştirilen değerlendirme toplantısında Sprint 3 kapsamında geliştirilecek dashboard, istatistik ve raporlama modülleri için planlama yapılmıştır.
+Sprint 2 hedefleri başarıyla tamamlanmıştır. Açılış (Landing) sayfası geliştirilerek uygulamanın ilk kullanıcı deneyimi iyileştirilmiş, yapay zekâ destekli koçluk altyapısı oluşturulmuş ve kullanıcıların başarısızlık nedenlerini analiz ederek kişiselleştirilmiş öneriler sunan sistem uygulamaya entegre edilmiştir. Ayrıca davranış bilimi temelli bilgi havuzu hazırlanmış ve RAG destekli öneri mekanizması başarıyla geliştirilmiştir. Ürünün hedeflenen Sprint 2 kapsamını başarıyla karşıladığı doğrulanmıştır. Ayrıca ürünün mevcut durumu değerlendirilmiş; yapay zekâ çıktılarının kalitesini artırmak amacıyla prompt yapılarının optimize edilmesi, dashboard ve raporlama modüllerinin geliştirilmesi ile performans optimizasyonları ve sistem testlerinin tamamlanmasına yönelik geliştirme önerileri ele alınmıştır.
 
 ---
 
@@ -328,9 +327,133 @@ Sprint 2 hedefleri başarıyla tamamlanmıştır. Açılış (Landing) sayfası 
 
 ### 🔄 Geliştirilebilecek Noktalar
 
-- Yapay zekâ çıktılarının kalitesini artırmak amacıyla prompt yapıları Sprint 3'te optimize edilecektir.
-- Dashboard ve raporlama modüllerinin kullanıcı deneyimini destekleyecek şekilde geliştirilmesi hedeflenmektedir.
-- Performans optimizasyonları ve sistem testleri Sprint 3 kapsamında tamamlanacaktır.
+- Sistem testleri geliştirme sürecinin daha erken aşamalarına dahil edilebilir.
+- Kod inceleme süreçleri sprint içerisinde daha düzenli planlanabilir.
+- Sprint planlama toplantılarında teknik görevler daha ayrıntılı planlanabilir.
+
+</details>
+
+---
+
+<details>
+<summary>🚀 Sprint 3</summary>
+
+## Sprint Notları
+
+Sprint 3 kapsamında Habit Identity Coach uygulamasının raporlama ve analiz modülleri tamamlanmıştır. Kullanıcıların alışkanlık performanslarını değerlendirebilecekleri istatistik ekranları geliştirilmiş, davranış analizleri ve ilerleme grafikleri oluşturulmuş, haftalık özet raporu sistemi tamamlanmıştır. Ayrıca sistem genelinde entegrasyon testleri gerçekleştirilmiş, performans iyileştirmeleri yapılmış ve proje final sunumuna hazır hale getirilmiştir.
+
+---
+
+## Sprint İçinde Tamamlanması Planlanan Puan
+
+**18 Story Point**
+
+---
+
+## Puan Tamamlama Mantığı
+
+Sprint 3 backlog'u oluşturulurken uygulamanın kullanıcıların gelişimlerini değerlendirebilecekleri raporlama ve analiz özelliklerine öncelik verilmiştir. Kullanıcının haftalık başarı oranlarını görüntüleyebilmesi, davranış analizlerine ulaşabilmesi, ilerleme grafiklerini inceleyebilmesi ve haftalık özet raporunu alabilmesi hedeflenmiştir. Bununla birlikte sistem entegrasyon testleri tamamlanmış, performans iyileştirmeleri gerçekleştirilmiş ve ürün final sunumuna hazır hale getirilmiştir. Bu doğrultuda toplam **18 Story Point**'lik geliştirme planlanmış ve sprint sonunda başarıyla tamamlanmıştır.
+
+---
+
+## Sprint Backlog
+
+Sprint 3 kapsamında geliştirilen kullanıcı hikâyeleri ve teknik görevler sprint backlog'una alınmış, görevler sprint süresince takip edilerek başarıyla tamamlanmıştır. Her kullanıcı hikâyesi ekip üyeleri arasında paylaştırılan alt görevlere ayrılarak geliştirilmiştir.
+
+🔗 **Miro Sprint Board**
+
+---
+
+## Daily Scrum Notları
+
+Sprint boyunca ekip içi iletişim düzenli Daily Scrum toplantıları ile sürdürülmüş, dashboard ve raporlama modüllerinin geliştirilme süreci değerlendirilmiş, sistem testleri sırasında karşılaşılan problemler ekip içerisinde çözülmüş ve ürünün final teslimine yönelik hazırlıklar tamamlanmıştır.
+
+[🔗 **Daily Scrum Görselleri**](docs/sprint3/daily-scrum)
+
+
+---
+
+## Sprint Board Updates
+
+Sprint süresince görevlerin ilerleyişi Sprint Board üzerinden takip edilmiş ve görev durumları düzenli olarak güncellenmiştir.
+
+📷 **Sprint Board ekran görüntüleri aşağıda yer almaktadır.**
+
+<p align="center">
+  <img src="docs/sprint3/sprint-board/sprint-board-01.png" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/sprint3/sprint-board/sprint-board-02.png" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/sprint3/sprint-board/sprint-board-03.png" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/sprint3/sprint-board/sprint-board-04.png" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/sprint3/sprint-board/sprint-board-05.png" width="900">
+</p>
+
+
+---
+
+## Ürün Durumu
+
+Sprint sonunda uygulamaya aşağıdaki modüller eklenmiştir.
+
+- Alışkanlık İstatistikleri
+- Davranış Analizi
+- İlerleme Grafikleri
+- Haftalık Özet Raporu
+
+📷 **Sprint sonunda geliştirilen ekranlara ait görseller aşağıda yer almaktadır.**
+
+| Dashboard | Dashboard |
+|----------|-----------|
+| <img src="docs/sprint3/product/product-01.png" width="420"> | <img src="docs/sprint3/product/product-02.png" width="420"> |
+
+| Rapor | Rapor |
+|--------------------|-----------------|
+| <img src="docs/sprint3/product/product-03.png" width="420"> | <img src="docs/sprint3/product/product-04.png" width="420"> |
+
+| PDF Sayfası |
+|-----------|
+<p align="center">
+  <img src="docs/sprint3/product/product-05.png" width="500">
+</p>
+
+---
+
+## Sprint Review
+
+Sprint 3 hedefleri başarıyla tamamlanmıştır. Dashboard ekranı istatistik, davranış analizi ve ilerleme grafikleriyle zenginleştirilerek kullanıcıların alışkanlık performanslarını detaylı şekilde takip edebilecekleri analiz modülleri uygulamaya entegre edilmiştir. Haftalık özet raporu sistemi tamamlanmış, sistem genelinde entegrasyon testleri gerçekleştirilmiş ve performans iyileştirmeleri yapılmıştır. Ürünün hedeflenen Sprint 3 kapsamını başarıyla karşıladığı doğrulanmış ve final sunumu için hazır olduğu değerlendirilmiştir. Ayrıca ürünün mevcut durumu değerlendirilmiş; yapay zekâ destekli koçluk sisteminin kullanıcı geçmiş verilerinden daha etkin yararlanması, RAG bilgi havuzunun genişletilmesi ve dashboard ekranının özelleştirilebilir raporlama seçenekleriyle zenginleştirilmesine yönelik geliştirme önerileri ele alınmıştır.
+
+---
+
+## Sprint Retrospective
+
+### 👍 İyi Gidenler
+
+- Sprint kapsamında planlanan kullanıcı hikâyeleri başarıyla tamamlandı.
+- Görev dağılımı ekip üyeleri arasında dengeli şekilde yürütüldü.
+- Düzenli ekip iletişimi sayesinde karşılaşılan teknik problemler kısa sürede çözüldü.
+- Sistem entegrasyon testleri başarıyla tamamlandı.
+- Sprint planı hedeflenen takvim doğrultusunda tamamlandı.
+
+### 🔄 Geliştirilebilecek Noktalar
+
+- Sistem testleri geliştirme sürecinin daha erken aşamalarına dahil edilebilir.
+- Kod inceleme süreçleri sprint içerisinde daha düzenli şekilde planlanabilir.
+- Yapay zekâ modüllerinin doğrulanmasına yönelik test senaryoları artırılabilir.
+- Sprint planlama toplantılarında teknik görevler daha ayrıntılı planlanabilir.
+
+
+---
 
 </details>
 
@@ -345,35 +468,19 @@ Projeyi yerel ortamda çalıştırmak için aşağıdaki adımları takip edebil
 # Repository'yi klonlayın
 git clone https://github.com/ahmetenes03/identity-coach
 
-cd Habit-Identity-Coach
+cd identity-coach
 
-# Backend kurulumu
-cd backend
-
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-
-copy .env.example .env
-
-alembic upgrade head
-
-uvicorn app.main:app --reload
+# Frontend'i çalıştırın
+cd frontend
+npm install
+npm run dev
 
 # Yeni terminal açın
 
-# Frontend kurulumu
-cd frontend
-
-npm install
-
-npm run dev
+# Backend'i çalıştırın
+cd backend
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
 ```
 
 Kurulum tamamlandıktan sonra aşağıdaki adresler üzerinden uygulamaya erişebilirsiniz.
@@ -384,5 +491,3 @@ Kurulum tamamlandıktan sonra aşağıdaki adresler üzerinden uygulamaya erişe
 | Backend API | `http://127.0.0.1:8000` |
 | Swagger UI | `http://127.0.0.1:8000/docs` |
 | Health Check | `http://127.0.0.1:8000/health` |
-
----
