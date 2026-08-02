@@ -28,8 +28,6 @@ Identity Coach, kullanıcıların yalnızca alışkanlıklarını takip etmeleri
 
 Kullanıcıların günlük alışkanlıklarını takip eder, hedeflerine ulaşamadıkları durumlarda nedenlerini analiz eder ve davranış bilimi temelli kişiselleştirilmiş öneriler sunarak alışkanlıklarını kalıcı hâle getirmelerine yardımcı olur.
 
-[🔗 **Youtube Video Linki**](https://www.youtube.com/watch?v=7oFqk-lD1Rc)
-
 ---
 
 # 💡 Değer Önerisi
@@ -39,7 +37,6 @@ Identity Coach, geleneksel alışkanlık takip uygulamalarından farklı olarak 
 Yapay zekâ destekli analiz mekanizması, kullanıcının başarısızlık nedenlerini değerlendirerek geçmiş davranışlarını dikkate alır ve davranış bilimi temelli kişiselleştirilmiş stratejiler sunar. Böylece kullanıcıya yalnızca ilerlemesini gösteren bir takip aracı değil, sürdürülebilir alışkanlıklar geliştirmesine yardımcı olan dijital bir koç deneyimi sunulur.
 
 ---
-
 
 # ✨ Ürün Özellikleri
 
@@ -66,7 +63,6 @@ Yapay zekâ destekli analiz mekanizması, kullanıcının başarısızlık neden
 
 ---
 
-
 # 🛠️ Kullanılan Teknolojiler
 
 | Teknoloji | Kullanım Amacı |
@@ -82,7 +78,6 @@ Yapay zekâ destekli analiz mekanizması, kullanıcının başarısızlık neden
 | Jira | Sprint ve görev yönetimi |
 
 ---
-
 
 # 📋 Product Backlog
 
@@ -395,7 +390,6 @@ Sprint süresince görevlerin ilerleyişi Sprint Board üzerinden takip edilmiş
   <img src="docs/sprint3/sprint-board/sprint-board-05.png" width="900">
 </p>
 
-
 ---
 
 ## Ürün Durumu
@@ -451,13 +445,11 @@ Sprint 3 hedefleri başarıyla tamamlanmıştır. Dashboard ekranı istatistik, 
 - Yapay zekâ modüllerinin doğrulanmasına yönelik test senaryoları artırılabilir.
 - Sprint planlama toplantılarında teknik görevler daha ayrıntılı planlanabilir.
 
-
 ---
 
 </details>
 
 ---
-
 
 # ⚙️ Kurulum
 
