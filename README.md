@@ -2,7 +2,7 @@
 
 ## Takım İsmi
 
-**Takım 98**
+**Sirius-98**
 
 ---
 
