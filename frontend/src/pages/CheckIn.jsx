@@ -171,7 +171,7 @@ function CheckIn() {
         check_date: todayLocal(),
         status,
 
-        // Backend güncellendiğinde hem done hem missed için kaydedilecek.
+        // Ruh hâli hem "done" hem "missed" için kaydedilir.
         mood_score: Number(moodScore),
 
         note: buildCheckInNote(),

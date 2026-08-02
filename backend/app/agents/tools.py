@@ -11,7 +11,6 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import CheckIn, FailureReflection
-from app.services.stats_service import calculate_expected_and_done
 
 # Streak lookback window; a streak longer than this is reported as the cap.
 _STREAK_WINDOW = 90
@@ -76,6 +75,11 @@ def get_user_failure_patterns(
     db: Session, user_id: str, habit_id: str | None = None, today: date | None = None
 ) -> dict[str, Any]:
     """Aggregate the user's recorded failure categories and completion rate."""
+    # Fonksiyon içinde import: app.agents -> app.services -> app.agents
+    # döngüsünü kırar (modül seviyesinde olsaydı script'lerden import
+    # edilemezdi). Çalışma zamanı davranışı aynıdır.
+    from app.services.stats_service import calculate_expected_and_done
+
     reflection_query = (
         select(FailureReflection.category, func.count(FailureReflection.id))
         .where(FailureReflection.user_id == user_id)

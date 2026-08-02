@@ -1,14 +1,18 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Yer tutucu JWT anahtarı: repoda açıkta durduğu için canlıda kullanılamaz
+# (bkz. Settings._reject_default_secret_in_production).
+DEFAULT_SECRET_KEY = "change-this-secret-key"
 
 
 class Settings(BaseSettings):
     app_name: str = "Identity Coach API"
     environment: str = "development"
     database_url: str = "sqlite:///./identity_coach.db"
-    secret_key: str = "change-this-secret-key"
+    secret_key: str = DEFAULT_SECRET_KEY
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
 
@@ -51,6 +55,26 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def _reject_default_secret_in_production(self) -> "Settings":
+        """Canlıda yer tutucu JWT anahtarıyla açılmayı engeller.
+
+        Varsayılan anahtar repoda açıkta durduğu için, canlıda SECRET_KEY
+        ayarlanmazsa herkes geçerli token üretip başka hesaplara girebilir.
+        Sessizce çalışmak yerine açılışta hata veriyoruz. Geliştirme ve test
+        ortamlarında davranış değişmez.
+        """
+        if (
+            self.environment.strip().lower() == "production"
+            and self.secret_key == DEFAULT_SECRET_KEY
+        ):
+            raise ValueError(
+                "SECRET_KEY ayarlanmamış: canlı ortamda varsayılan anahtar "
+                "kullanılamaz. Rastgele bir değer üretin: "
+                'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        return self
 
     @property
     def resolved_embedding_provider(self) -> str:
